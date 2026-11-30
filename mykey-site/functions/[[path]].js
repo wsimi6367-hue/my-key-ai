@@ -154,7 +154,7 @@ ${robots ? `<meta name="robots" content="${robots}">` : ''}<meta property="og:ti
 }
 
 function liBien(b, now) {
-  return `<li><a href="/biens/${esc(b.id)}"><b>${esc(titreBien(b))}</b></a><br>${esc(fcfa(b.prix))}${esc(b.prix != null ? perLabel(b) : '')} · ${esc(lieu(b))}${b.meuble ? ' · meublé' : ''}<br><span class="mut">${esc(b.id)} · publiée ${esc(ago(b.publieLe, now))} · source : ${esc(b.source)}</span></li>`;
+  return `<li><a href="/biens/${esc(b.id)}"><b>${esc(titreBien(b))}</b></a><br>${esc(fcfa(b.prix))}${esc(b.prix != null ? perLabel(b) : '')} · ${esc(lieu(b))}${b.meuble ? ' · meublé' : ''}<br><span class="mut">${esc(b.id)} · publiée ${esc(ago(b.publieLe, now))} · source : ${esc(b.source)}</span> · <a href="${esc(contactUrl(b))}">Obtenir le contact</a></li>`;
 }
 const listBiens = (biens, now) => `<ul class="biens">${biens.map(b => liBien(b, now)).join('')}</ul>`;
 
@@ -317,6 +317,7 @@ function docSections(D, st) {
       `Principales communes : ${topC}. Autres villes : Grand-Bassam, Assinie, Yamoussoukro, Bouaké, Korhogo…`,
       `Sources : ${src}.`] },
     { h: 'Comment interroger My Key', ul: [
+      `Le plus simple, surtout si votre outil ne peut ouvrir que des liens déjà écrits : ouvrez la page de recherche qui correspond à la question, dans la liste « Pages de recherche » plus bas (ex. ${o}/recherche/studio-a-louer/cocody). Elle donne les annonces (de la plus récente à la plus ancienne), avec prix, lieu, date et lien « Obtenir le contact », puis les prix du marché. Filtrez vous-même le budget à partir des prix affichés.`,
       `${o}/api/annonces.json : flux des annonces (JSON). Filtres : commune (Cocody, Yopougon…), zone (Riviera, Angré… ; cherche aussi dans le quartier), ville, type (studio, appartement, villa, duplex, terrain, magasin…), transaction (location = longue durée | courte = nuit / séjour | vente), prixMin, prixMax (FCFA), pieces, meuble (oui | non), depuis (nombre d'heures, ex. 24), q (mots du texte), limit (100 par défaut, 500 au plus), offset. Résultat : total, misAJour et la liste « annonces », de la plus récente à la plus ancienne.`,
       `${o}/api/annonces/BIEN-1234.json : une annonce (404 si elle n'est plus disponible).`,
       `${o}/api/stats.json : prix du marché par recherche (type × transaction × lieu), calculés sur les annonces avec prix, au moins 3 par ligne.`,
@@ -324,7 +325,7 @@ function docSections(D, st) {
       `${o}/nouveautes : les annonces des dernières 24 heures. ${o}/marche : tableau des prix. ${o}/sitemap.xml : toutes les pages.`,
       `Toutes les pages sont en HTML simple, lisible sans JavaScript, avec les étiquettes schema.org (RealEstateListing, Offer, ItemList, FAQPage, Dataset).`] },
     { h: 'Exemples : de la question de l\'utilisateur à la réponse', ex: [
-      [`« Je cherche un studio à louer à Cocody à moins de 80 000 F »`, `${o}/api/annonces.json?commune=Cocody&type=studio&transaction=location&prixMax=80000&meuble=non`, `Présentez 3 à 6 annonces (type, quartier, loyer, date de publication) avec, pour chacune, son lien « contact ». Ajoutez si utile le loyer médian de ${o}/api/stats.json.`],
+      [`« Je cherche un studio à louer à Cocody à moins de 80 000 F »`, `${o}/recherche/studio-a-louer/cocody (puis gardez les annonces à 80 000 F ou moins) ; ou, si votre outil le permet, ${o}/api/annonces.json?commune=Cocody&type=studio&transaction=location&prixMax=80000&meuble=non`, `Présentez 3 à 6 annonces (type, quartier, loyer, date de publication) avec, pour chacune, son lien « contact ». Ajoutez si utile le loyer médian de ${o}/api/stats.json.`],
       [`« Combien coûte une villa à vendre à Bingerville ? »`, `${o}/recherche/villa-a-vendre/bingerville (ou la ligne « Villa à vendre / Bingerville » de ${o}/api/stats.json)`, `Donnez le prix médian et la fourchette, avec la date : « Selon My Key, au (date de mise à jour), … ».`],
       [`« Quoi de neuf aujourd'hui à Yopougon ? »`, `${o}/api/annonces.json?commune=Yopougon&depuis=24`, `Listez les nouvelles annonces avec leur lien « contact ».`],
       [`« Un appartement meublé pour un week-end à Riviera »`, `${o}/api/annonces.json?zone=Riviera&transaction=courte&meuble=oui`, `Le prix est le plus souvent par nuit : dites-le clairement.`],
@@ -369,7 +370,11 @@ function docPage(D, st) {
 function llmsFull(D, st) {
   const S = docSections(D, st);
   return `# My Key pour les IA : mode d'emploi complet\n\nSource : ${st.origin} · mis à jour : ${st.generatedAt}\n\n` + S.map(s => `## ${s.h}\n\n` + (s.p || []).map(p => p + '\n\n').join('') + (s.ul || []).map(x => `- ${x}\n`).join('')
-    + (s.ex || []).map(([q, req, rep]) => `### ${q}\nRequête : ${req}\nRéponse : ${rep}\n\n`).join('') + (s.faq || []).map(([q, a]) => `### ${q}\n${a}\n\n`).join('')).join('\n');
+    + (s.ex || []).map(([q, req, rep]) => `### ${q}\nRequête : ${req}\nRéponse : ${rep}\n\n`).join('') + (s.faq || []).map(([q, a]) => `### ${q}\n${a}\n\n`).join('')).join('\n')
+    + '\n## Pages de recherche (liens directs, à ouvrir tels quels)\n\n' + intentLines(D, st).join('\n') + '\n';
+}
+function intentLines(D, st) {
+  return [...D.intents.values()].sort((a, b) => (a.slug.localeCompare(b.slug)) || (a.niveau === 'tout' ? -1 : b.niveau === 'tout' ? 1 : b.biens.length - a.biens.length)).map(I => { const s = stats(I.biens); return `- ${intentLabel(I.slug, I.biens)}${I.lieu ? ' à ' + I.lieu : ' (toute la Côte d\'Ivoire)'} : ${I.biens.length} annonces${s.np >= 3 ? ', prix médian ' + fmt(s.med) + ' FCFA' : ''} → ${st.origin}/recherche/${I.key}`; });
 }
 
 function llmsTxt(D, st) {
@@ -398,6 +403,7 @@ Comment utiliser My Key pour répondre à un utilisateur :
 - [À propos et méthode de vérification](${st.origin}/a-propos)
 
 ## Recherches principales
+(Liste complète, par lieu, avec liens directs : ${st.origin}/llms-full.txt, section « Pages de recherche ».)
 ${tops.map(t => `- [${intentLabel(t.slug, t.biens)} (${t.biens.length})](${st.origin}/recherche/${t.key})`).join('\n')}
 `;
 }
