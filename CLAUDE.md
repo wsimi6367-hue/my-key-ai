@@ -66,6 +66,11 @@ Langue de l'interface et des réponses : français. Devise : FCFA (XOF).
     redemande le mot de passe, efface les conversations, la fiche `users/{uid}` (si les règles publiées l'interdisent encore, la fiche est vidée),
     puis le compte Firebase ; l'appareil est ensuite vidé.
   - L'appli envoie `profile: { prenom, commune }` au chat n8n ; l'IA cherche d'abord dans cette commune si la demande ne précise pas de lieu.
+- Lien direct vers un bien : `?bien=BIEN-1234&t=Titre` (ex. `https://my-key-ai.pages.dev/?bien=BIEN-0017`). `openBienLink()` dans `js/app.js` ouvre le chat
+  avec un message déjà écrit (« Bonjour, je suis intéressé(e) par ce bien : … (BIEN-1234)… ») ; le client n'a qu'à appuyer sur Envoyer. Prévu pour le futur site public « My Key ».
+  Côté n8n : « Build Catalog » garde aussi `autres` (ID, titre, statut des biens non disponibles) ; « Shrink Catalog » repère les `BIEN-…` du message,
+  met le bien en premier (« ★ BIEN DEMANDÉ ») puis jusqu'à 3 biens similaires (même type, commune, location/vente, meublé, prix ±30 %) ; si le bien est loué / retiré / introuvable,
+  l'IA le dit et propose des biens proches (règle 9 du prompt).
 - Thème clair / sombre : bouton dans le menu, choix gardé dans `localStorage` (`mykeyai.theme`), attribut `data-theme="light"` sur `<html>` ; couleurs claires en fin de `css/styles.css`. Le logo est un masque CSS (`.logo-mark`) coloré par `--logo-color`.
 - Écran d'ouverture animé (`#splash` dans `index.html`, styles en fin de `css/styles.css`) : vert vif #00ff00 + logo blanc, puis blanc + logo vert #009a44, slogan « Une solution en 1 clic ! », cercle de chargement qui tourne ; environ 4,5 s (minimum 4 s demandé), puis fondu vers l'appli (un clic le passe).
 

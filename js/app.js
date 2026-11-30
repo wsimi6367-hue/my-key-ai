@@ -740,12 +740,31 @@ window.addEventListener("hashchange", route);
   sp.addEventListener("click", end);
   setTimeout(end, 6000);
 })();
+// Lien direct vers un bien (site My Key, IA, partage) : …/?bien=BIEN-1234&t=Titre
+// Le message est pré-rempli dans le chat ; la personne n'a plus qu'à l'envoyer.
+function openBienLink() {
+  let q;
+  try { q = new URLSearchParams(location.search); } catch { return; }
+  const id = String(q.get("bien") || "").trim().toUpperCase();
+  if (!/^BIEN-\d{1,6}$/.test(id)) return;
+  const titre = String(q.get("t") || "").replace(/[<>{}\[\]]/g, "").replace(/\s+/g, " ").trim().slice(0, 100);
+  const text = `Bonjour, je suis intéressé(e) par ce bien : ${titre ? titre + " " : ""}(${id}). Pouvez-vous me donner tous les détails et le contact de l'annonceur ?`;
+  try { history.replaceState(null, "", location.pathname + "#assistant"); } catch {}
+  go("assistant");
+  const input = $("#chat-input");
+  input.value = text;
+  updateMicSend();
+  setTimeout(() => { input.focus(); try { input.setSelectionRange(text.length, text.length); } catch {} }, 400);
+  setTimeout(() => toast("Message prêt : appuyez sur Envoyer"), 4800);
+}
+
 paintIcons();
 applyTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark");
 renderTypeChips();
 renderSuggestions();
 renderHistory();
 route();
+openBienLink();
 animateWave();
 refreshInstallUI();
 renderAccount();
