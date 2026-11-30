@@ -129,6 +129,9 @@ Langue de l'interface et des réponses : français. Devise : FCFA (XOF).
   « My Key - annonces publiques.json » (`1oFFXKYXFvJnNjDk7uqJKlWVA9xVduWJG`). Biens Disponibles de 60 jours au plus, ID uniques, sans doublon ;
   JAMAIS de téléphone, e-mail, lien d'origine, photo ni nom d'annonceur (retirés aussi des textes). Moins de 50 biens → rien n'est publié.
 - Le contact passe uniquement par My Key AI (lien direct `?bien=`).
+- En ligne : https://my-key-7s8.pages.dev (projet Cloudflare Pages « my-key », 30/11/2026 ; le vrai nom de domaine le remplacera).
+- IndexNow (Bing → ChatGPT / Copilot) : clé `64f37f38ebd1828c4b61dd14aeca126b` servie à `/<clé>.txt` ; après chaque publication, n8n envoie les fiches
+  nouvelles ou retirées (toutes la première fois). La liste n'est mémorisée qu'après une réponse 200/202. Changer `HOST` dans le nœud « IndexNow List » au passage au vrai domaine.
 
 ## Fichiers
 - `js/config.js` : adresse du chat n8n, délai, langue.

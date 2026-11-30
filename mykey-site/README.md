@@ -30,3 +30,7 @@ Il est différent de l'appli My Key AI.
 npx wrangler@3 pages dev public --binding DATA_URL=http://127.0.0.1:8011/data.json
 ```
 (Il faut servir un `data.json` au même format que le fichier Drive.)
+
+## En ligne et signalement
+- Adresse : https://my-key-7s8.pages.dev (projet Cloudflare Pages « my-key »).
+- IndexNow : `/64f37f38ebd1828c4b61dd14aeca126b.txt`. Le workflow n8n envoie les fiches nouvelles ou retirées après chaque publication (nœuds « IndexNow List », « Notify IndexNow », « Confirm IndexNow »).
