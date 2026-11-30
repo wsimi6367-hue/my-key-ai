@@ -9,6 +9,9 @@ const APP = 'https://my-key-ai.pages.dev/';
 const CACHE_SECONDS = 600;
 // Clé IndexNow (publique par nature : Bing la lit ici pour vérifier que les signalements viennent bien de nous).
 const INDEXNOW_KEY = '64f37f38ebd1828c4b61dd14aeca126b';
+// Validation Google Search Console (balise et fichier ; à garder, sinon Google retire la propriété).
+const GOOGLE_META = '4vQ7ozeAhPB6jjeOwdrYcoVxJcMgWseU5NpUZPtSwPA';
+const GOOGLE_FILE = 'googlefa4902ac30c09cee.html';
 
 // ---------- Données ----------
 let MEM = null; // { at, data, idx }
@@ -139,7 +142,7 @@ function page({ title, desc, path, body, ld, st, robots }) {
   const url = st.origin + path;
   const lds = (Array.isArray(ld) ? ld : ld ? [ld] : []).map(x => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`).join('\n');
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${esc(url)}">
+<title>${esc(title)}</title><meta name="google-site-verification" content="${GOOGLE_META}"><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${esc(url)}">
 ${robots ? `<meta name="robots" content="${robots}">` : ''}<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(url)}"><meta property="og:site_name" content="My Key"><meta property="og:locale" content="fr_CI">
 <link rel="alternate" type="application/json" title="Flux des annonces My Key" href="/api/annonces.json"><link rel="icon" href="${APP}icons/icon-192.png">
 <style>${CSS}</style>${lds}</head><body>
@@ -373,6 +376,7 @@ export async function onRequest(context) {
   if (path === '/recherche') return send(intentIndex(D, st), 'html');
   if ((m = path.match(/^\/recherche\/([a-z0-9-]+(?:\/[a-z0-9-]+)?)$/))) { const I = D.intents.get(m[1]); if (I) return send(intentPage(I, D, st), 'html'); }
   if (path === '/a-propos') return send(aboutPage(st), 'html');
+  if (path === '/' + GOOGLE_FILE) return send('google-site-verification: ' + GOOGLE_FILE, 'html', 200, 86400);
   if (path === '/' + INDEXNOW_KEY + '.txt') return send(INDEXNOW_KEY, 'txt', 200, 86400);
   if (path === '/llms.txt') return send(llmsTxt(D, st), 'txt');
   if (path === '/robots.txt') return send(robotsTxt(st), 'txt');
