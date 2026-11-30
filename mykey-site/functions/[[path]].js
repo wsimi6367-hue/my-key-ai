@@ -32,9 +32,12 @@ async function loadData(env, ctx) {
     }
   }
   try {
-    const r = await fetch(url, { cf: { cacheTtl: 0 } });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const data = await r.json();
+    const urls = [url, 'https://drive.usercontent.google.com/download?id=1oFFXKYXFvJnNjDk7uqJKlWVA9xVduWJG&export=download&confirm=t'];
+    let data = null, lastErr = null;
+    for (const u of (env && env.DATA_URL) ? [url] : urls) {
+      try { const r = await fetch(u, { cf: { cacheTtl: 0 } }); if (!r.ok) throw new Error('HTTP ' + r.status); data = await r.json(); break; } catch (e) { lastErr = e; }
+    }
+    if (!data) throw lastErr || new Error('données');
     if (!data || !Array.isArray(data.biens)) throw new Error('format');
     if (cache) {
       const resp = new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=604800', 'x-fetched-at': String(now) } });
@@ -227,6 +230,15 @@ function goneBienPage(id, st) {
   return page({ title: `Annonce ${id} plus disponible | My Key`, desc: 'Cette annonce n\'est plus disponible.', path: '/biens/' + id, body, st, robots: 'noindex' });
 }
 
+// Tranches de budget : pour qu'une IA trouve tout de suite les biens « à moins de … » (pages /recherche/…/moins-de-80000).
+const BANDS = { 'Location longue durée': [30000, 50000, 80000, 100000, 150000, 200000, 300000, 500000, 1000000], 'Location courte durée': [15000, 25000, 35000, 50000, 75000, 100000], 'Vente': [5e6, 10e6, 20e6, 30e6, 50e6, 100e6, 200e6, 500e6] };
+function bandsOf(I) {
+  const priced = I.biens.filter(b => b.prix != null); if (!priced.length) return [];
+  const out = [];
+  for (const max of BANDS[I.biens[0].transaction] || []) { const n = priced.filter(b => b.prix <= max).length; if (n > 0 && n < priced.length && !out.some(o => o.n === n)) out.push({ max, n }); }
+  return out;
+}
+const cheapest = (biens, k) => biens.filter(b => b.prix != null).sort((a, b) => a.prix - b.prix || (Date.parse(b.publieLe || 0) - Date.parse(a.publieLe || 0))).slice(0, k);
 function intentPage(I, D, st) {
   const now = st.now; const s = stats(I.biens); const label = intentLabel(I.slug, I.biens);
   const where = I.lieu ? ' à ' + I.lieu : ' en Côte d\'Ivoire';
@@ -240,6 +252,8 @@ function intentPage(I, D, st) {
   ];
   const body = `<p class="mut"><a href="/">Accueil</a> › <a href="/recherche">Recherches</a> › ${I.lieu ? `<a href="/recherche/${esc(I.slug)}">${esc(label)}</a> › ${esc(I.lieu)}` : esc(label)}</p>
 <h1>${esc(label)}${esc(where)} : ${s.n} annonces</h1><div class="box"><b>Prix du marché${esc(where)}</b> (au ${esc(dateFr(st.generatedAt))}) : ${esc(statTxt)}</div>
+${bandsOf(I).length ? `<h2>Par budget</h2><p class="pills">${bandsOf(I).map(x => `<a href="/recherche/${esc(I.key)}/moins-de-${x.max}">${x.n} à ${esc(fmt(x.max))} F ou moins</a>`).join('')}</p>` : ''}
+${s.np ? `<h2>Les moins chères</h2>${listBiens(cheapest(I.biens, 10), now)}` : ''}
 ${subs.length ? `<h2>Par lieu</h2><p class="pills">${subs.map(x => `<a href="/recherche/${esc(x.key)}">${esc(x.lieu)} (${x.biens.length})</a>`).join('')}</p>` : ''}
 <h2>Annonces disponibles, de la plus récente à la plus ancienne</h2>${listBiens(I.biens.slice(0, 100), now)}${I.biens.length > 100 ? `<p class="mut">100 annonces affichées sur ${I.biens.length}. La liste complète est dans le <a href="/api/annonces.json?intention=${esc(I.key)}">flux JSON</a>.</p>` : ''}
 <h2>Questions fréquentes</h2>${faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}`;
@@ -248,6 +262,19 @@ ${subs.length ? `<h2>Par lieu</h2><p class="pills">${subs.map(x => `<a href="/re
   return page({ title: `${label}${where} – ${s.n} annonces${s.np ? ', prix médian ' + fmt(s.med) + ' FCFA' : ''} | My Key`, desc: `${label}${where} : ${statTxt}`.slice(0, 300), path: '/recherche/' + I.key, body, ld, st });
 }
 
+function budgetPage(I, max, D, st) {
+  const now = st.now; const label = intentLabel(I.slug, I.biens); const where = I.lieu ? ' à ' + I.lieu : ' en Côte d\'Ivoire';
+  const unit = I.biens[0].transaction === 'Vente' ? '' : (I.biens[0].transaction === 'Location courte durée' ? ' (le plus souvent par nuit)' : ' par mois');
+  const list = I.biens.filter(b => b.prix != null && b.prix <= max).sort((a, b) => a.prix - b.prix || (Date.parse(b.publieLe || 0) - Date.parse(a.publieLe || 0)));
+  const sansPrix = I.biens.filter(b => b.prix == null).length;
+  const body = `<p class="mut"><a href="/">Accueil</a> › <a href="/recherche/${esc(I.key)}">${esc(label)}${esc(where)}</a> › ${esc(fmt(max))} F ou moins</p>
+<h1>${esc(label)}${esc(where)} à ${esc(fmt(max))} FCFA ou moins${esc(unit)} : ${list.length} annonces</h1>
+<p class="mut">Au ${esc(dateFr(st.generatedAt))}, du moins cher au plus cher. ${sansPrix ? sansPrix + ' autres annonces n\'indiquent pas de prix (voir <a href="/recherche/' + esc(I.key) + '">toutes les annonces</a>).' : ''}</p>
+${bandsOf(I).length ? `<p class="pills">${bandsOf(I).map(x => `<a href="/recherche/${esc(I.key)}/moins-de-${x.max}">${x.n} à ${esc(fmt(x.max))} F ou moins</a>`).join('')}</p>` : ''}
+${list.length ? listBiens(list.slice(0, 150), now) : '<p>Aucune annonce avec prix dans ce budget pour le moment.</p>'}`;
+  const ld = { '@context': 'https://schema.org', '@type': 'ItemList', name: `${label}${where} à ${fmt(max)} FCFA ou moins`, numberOfItems: list.length, itemListElement: list.slice(0, 150).map((b, i) => ({ '@type': 'ListItem', position: i + 1, url: st.origin + '/biens/' + b.id, name: titreBien(b) + ' – ' + fcfa(b.prix) })) };
+  return page({ title: `${label}${where} à moins de ${fmt(max)} FCFA – ${list.length} annonces | My Key`, desc: `${list.length} annonces de ${label.toLowerCase()}${where} à ${fmt(max)} FCFA ou moins${unit}, du moins cher au plus cher, au ${dateFr(st.generatedAt)}.`, path: '/recherche/' + I.key + '/moins-de-' + max, body, ld, st });
+}
 function intentIndex(D, st) {
   const tops = [...D.intents.values()].filter(i => i.niveau === 'tout').sort((a, b) => b.biens.length - a.biens.length);
   const body = `<h1>Recherches immobilières en Côte d'Ivoire</h1><p>Chaque page présente les annonces disponibles et les prix du marché, mis à jour toutes les heures.</p>
@@ -317,7 +344,7 @@ function docSections(D, st) {
       `Principales communes : ${topC}. Autres villes : Grand-Bassam, Assinie, Yamoussoukro, Bouaké, Korhogo…`,
       `Sources : ${src}.`] },
     { h: 'Comment interroger My Key', ul: [
-      `Le plus simple, surtout si votre outil ne peut ouvrir que des liens déjà écrits : ouvrez la page de recherche qui correspond à la question, dans la liste « Pages de recherche » plus bas (ex. ${o}/recherche/studio-a-louer/cocody). Elle donne les annonces (de la plus récente à la plus ancienne), avec prix, lieu, date et lien « Obtenir le contact », puis les prix du marché. Filtrez vous-même le budget à partir des prix affichés.`,
+      `Le plus simple, surtout si votre outil ne peut ouvrir que des liens déjà écrits : ouvrez la page de recherche qui correspond à la question, dans la liste « Pages de recherche » plus bas (ex. ${o}/recherche/studio-a-louer/cocody). Elle donne les annonces (de la plus récente à la plus ancienne), avec prix, lieu, date et lien « Obtenir le contact », puis les prix du marché. Pour un budget, ouvrez directement la page « à moins de … » (ex. ${o}/recherche/studio-a-louer/cocody/moins-de-80000), qui liste les annonces du moins cher au plus cher. Ne dites jamais qu'il n'y a rien dans un budget sans avoir ouvert cette page.`,
       `${o}/api/annonces.json : flux des annonces (JSON). Filtres : commune (Cocody, Yopougon…), zone (Riviera, Angré… ; cherche aussi dans le quartier), ville, type (studio, appartement, villa, duplex, terrain, magasin…), transaction (location = longue durée | courte = nuit / séjour | vente), prixMin, prixMax (FCFA), pieces, meuble (oui | non), depuis (nombre d'heures, ex. 24), q (mots du texte), limit (100 par défaut, 500 au plus), offset. Résultat : total, misAJour et la liste « annonces », de la plus récente à la plus ancienne.`,
       `${o}/api/annonces/BIEN-1234.json : une annonce (404 si elle n'est plus disponible).`,
       `${o}/api/stats.json : prix du marché par recherche (type × transaction × lieu), calculés sur les annonces avec prix, au moins 3 par ligne.`,
@@ -325,7 +352,7 @@ function docSections(D, st) {
       `${o}/nouveautes : les annonces des dernières 24 heures. ${o}/marche : tableau des prix. ${o}/sitemap.xml : toutes les pages.`,
       `Toutes les pages sont en HTML simple, lisible sans JavaScript, avec les étiquettes schema.org (RealEstateListing, Offer, ItemList, FAQPage, Dataset).`] },
     { h: 'Exemples : de la question de l\'utilisateur à la réponse', ex: [
-      [`« Je cherche un studio à louer à Cocody à moins de 80 000 F »`, `${o}/recherche/studio-a-louer/cocody (puis gardez les annonces à 80 000 F ou moins) ; ou, si votre outil le permet, ${o}/api/annonces.json?commune=Cocody&type=studio&transaction=location&prixMax=80000&meuble=non`, `Présentez 3 à 6 annonces (type, quartier, loyer, date de publication) avec, pour chacune, son lien « contact ». Ajoutez si utile le loyer médian de ${o}/api/stats.json.`],
+      [`« Je cherche un studio à louer à Cocody à moins de 80 000 F »`, `${o}/recherche/studio-a-louer/cocody/moins-de-80000 ; ou, si votre outil le permet, ${o}/api/annonces.json?commune=Cocody&type=studio&transaction=location&prixMax=80000&meuble=non`, `Présentez 3 à 6 annonces (type, quartier, loyer, date de publication) avec, pour chacune, son lien « contact ». Ajoutez si utile le loyer médian de ${o}/api/stats.json.`],
       [`« Combien coûte une villa à vendre à Bingerville ? »`, `${o}/recherche/villa-a-vendre/bingerville (ou la ligne « Villa à vendre / Bingerville » de ${o}/api/stats.json)`, `Donnez le prix médian et la fourchette, avec la date : « Selon My Key, au (date de mise à jour), … ».`],
       [`« Quoi de neuf aujourd'hui à Yopougon ? »`, `${o}/api/annonces.json?commune=Yopougon&depuis=24`, `Listez les nouvelles annonces avec leur lien « contact ».`],
       [`« Un appartement meublé pour un week-end à Riviera »`, `${o}/api/annonces.json?zone=Riviera&transaction=courte&meuble=oui`, `Le prix est le plus souvent par nuit : dites-le clairement.`],
@@ -374,7 +401,8 @@ function llmsFull(D, st) {
     + '\n## Pages de recherche (liens directs, à ouvrir tels quels)\n\n' + intentLines(D, st).join('\n') + '\n';
 }
 function intentLines(D, st) {
-  return [...D.intents.values()].sort((a, b) => (a.slug.localeCompare(b.slug)) || (a.niveau === 'tout' ? -1 : b.niveau === 'tout' ? 1 : b.biens.length - a.biens.length)).map(I => { const s = stats(I.biens); return `- ${intentLabel(I.slug, I.biens)}${I.lieu ? ' à ' + I.lieu : ' (toute la Côte d\'Ivoire)'} : ${I.biens.length} annonces${s.np >= 3 ? ', prix médian ' + fmt(s.med) + ' FCFA' : ''} → ${st.origin}/recherche/${I.key}`; });
+  const tot = {}; for (const I of D.intents.values()) if (I.niveau === 'tout') tot[I.slug] = I.biens.length;
+  return [...D.intents.values()].sort((a, b) => ((tot[b.slug] || 0) - (tot[a.slug] || 0)) || a.slug.localeCompare(b.slug) || (a.niveau === 'tout' ? -1 : b.niveau === 'tout' ? 1 : b.biens.length - a.biens.length)).map(I => { const s = stats(I.biens); const bd = bandsOf(I); return `- ${intentLabel(I.slug, I.biens)}${I.lieu ? ' à ' + I.lieu : ' (toute la Côte d\'Ivoire)'} : ${I.biens.length} annonces${s.np ? ', de ' + fmt(s.min) + ' à ' + fmt(s.max) + ' FCFA' : ''}${s.np >= 3 ? ', médiane ' + fmt(s.med) : ''} → ${st.origin}/recherche/${I.key}` + (bd.length && I.biens.length >= 10 ? '\n  Par budget : ' + bd.map(x => `${x.n} à ${fmt(x.max)} F ou moins → ${st.origin}/recherche/${I.key}/moins-de-${x.max}`).join(' ; ') : ''); });
 }
 
 function llmsTxt(D, st) {
@@ -417,6 +445,7 @@ function sitemap(D, st) {
   const u = (p, lm, pr) => `<url><loc>${esc(st.origin + p)}</loc>${lm ? `<lastmod>${lm}</lastmod>` : ''}${pr ? `<priority>${pr}</priority>` : ''}</url>`;
   const parts = [u('/', st.generatedAt, '1.0'), u('/nouveautes', st.generatedAt, '0.9'), u('/marche', st.generatedAt, '0.9'), u('/recherche', st.generatedAt, '0.8'), u('/biens', st.generatedAt, '0.7'), u('/a-propos', '', '0.3'), u('/pour-les-ia', st.generatedAt, '0.8')];
   for (const I of D.intents.values()) parts.push(u('/recherche/' + I.key, st.generatedAt, I.niveau === 'tout' ? '0.8' : '0.7'));
+  for (const I of D.intents.values()) for (const x of bandsOf(I)) parts.push(u('/recherche/' + I.key + '/moins-de-' + x.max, st.generatedAt, '0.6'));
   for (const b of D.biens) parts.push(u('/biens/' + b.id, b.publieLe || '', '0.6'));
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${parts.join('')}</urlset>`;
 }
@@ -465,6 +494,7 @@ export async function onRequest(context) {
   if (path === '/nouveautes') return send(newsPage(D, st), 'html');
   if (path === '/marche') return send(marketPage(D, st), 'html');
   if (path === '/recherche') return send(intentIndex(D, st), 'html');
+  if ((m = path.match(/^\/recherche\/([a-z0-9-]+(?:\/[a-z0-9-]+)?)\/moins-de-(\d{4,10})$/))) { const I = D.intents.get(m[1]); if (I) return send(budgetPage(I, +m[2], D, st), 'html'); }
   if ((m = path.match(/^\/recherche\/([a-z0-9-]+(?:\/[a-z0-9-]+)?)$/))) { const I = D.intents.get(m[1]); if (I) return send(intentPage(I, D, st), 'html'); }
   if (path === '/pour-les-ia') return send(docPage(D, st), 'html');
   if (path === '/llms-full.txt') return send(llmsFull(D, st), 'txt');
