@@ -122,9 +122,10 @@ Langue de l'interface et des réponses : français. Devise : FCFA (XOF).
   référence est réécrite ; un onglet « Journal » de la copie garde chaque réparation.
 
 ## Site public « My Key » (pour les IA)
+- Sources annoncées : Facebook, Instagram, TikTok et les sites ivoiriens (WhatsApp retiré le 30/11/2026, demande du propriétaire ; annonces TikTok prévues).
 - Dossier `mykey-site/` (voir `mykey-site/README.md`). Projet Cloudflare Pages séparé (dossier racine `mykey-site`, dossier de sortie `public`, sans build),
   pages rendues par `mykey-site/functions/[[path]].js` : fiches `/biens/BIEN-…`, recherches `/recherche/…` avec prix du marché, `/marche`, `/nouveautes`,
-  `/llms.txt`, `/robots.txt` (robots IA autorisés), `/sitemap.xml`, `/api/annonces.json`, `/api/stats.json`. HTML sans JavaScript, étiquettes schema.org.
+  `/pour-les-ia` et `/llms-full.txt` (mode d'emploi complet pour les IA : apports, adresses, exemples, règles, FAQ), `/llms.txt`, `/robots.txt` (robots IA autorisés), `/sitemap.xml`, `/api/annonces.json`, `/api/stats.json`. HTML sans JavaScript, étiquettes schema.org.
 - Données : workflow n8n **« My Key – Publication »** (id `be49AiKIh0Kx0Mbn`), chaque heure à hh:07 → fichier Drive public
   « My Key - annonces publiques.json » (`1oFFXKYXFvJnNjDk7uqJKlWVA9xVduWJG`). Biens Disponibles de 60 jours au plus, ID uniques, sans doublon ;
   JAMAIS de téléphone, e-mail, lien d'origine, photo ni nom d'annonceur (retirés aussi des textes). Moins de 50 biens → rien n'est publié.

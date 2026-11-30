@@ -20,6 +20,7 @@ Il est différent de l'appli My Key AI.
 - `/recherche`, `/recherche/{type}-{a-louer|a-vendre|location-courte-duree}[/{lieu}]` : les annonces, les prix du marché et une FAQ (ItemList et FAQPage).
 - `/marche` : les prix médians par recherche (Dataset).
 - `/nouveautes` : les annonces des dernières 24 h.
+- `/pour-les-ia`, `/llms-full.txt` : mode d'emploi complet pour les IA (même contenu, page et texte brut).
 - `/a-propos` : qui nous sommes, comment les annonces sont vérifiées, comment retirer une annonce.
 - `/llms.txt`, `/robots.txt` (robots des IA autorisés), `/sitemap.xml`.
 - `/api/annonces.json` : flux filtrable avec commune, zone, ville, type, transaction, prixMin, prixMax, pieces, meuble, depuis, q, limit et offset.
