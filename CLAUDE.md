@@ -133,6 +133,15 @@ Langue de l'interface et des réponses : français. Devise : FCFA (XOF).
 - IndexNow (Bing → ChatGPT / Copilot) : clé `64f37f38ebd1828c4b61dd14aeca126b` servie à `/<clé>.txt` ; après chaque publication, n8n envoie les fiches
   nouvelles ou retirées (toutes la première fois). La liste n'est mémorisée qu'après une réponse 200/202. Changer `HOST` dans le nœud « IndexNow List » au passage au vrai domaine.
 
+## « Booste my key site » (étapes suivantes du site My Key, à reprendre quand le propriétaire écrit « Booste my key site »)
+1. Relier le vrai nom de domaine (acheté par le propriétaire, ex. mykey.ci / mykeyci.com) au projet Cloudflare « my-key », puis mettre à jour
+   `HOST` dans le nœud n8n « IndexNow List », Google Search Console (nouvelle propriété + sitemap) et Bing Webmaster Tools.
+2. Connecteur My Key (serveur MCP) pour Claude et ChatGPT, branché sur le flux public (sans contacts) ; demande les conditions d'utilisation.
+3. GPT « My Key – Immobilier Côte d'Ivoire » dans la boutique ChatGPT, branché sur `/api/annonces.json` et `/api/stats.json`.
+4. Mesure des visites venant des IA (chatgpt.com, gemini, perplexity, claude.ai) et des clics « Obtenir le contact ».
+5. Confiance : badge « vérifié le… », formulaire « retirer mon annonce », agences partenaires (widget « Nos biens sur My Key »).
+État au 30/11/2026 : site en ligne, Search Console validé (fichier + balise dans la fonction) et sitemap envoyé, site importé dans Bing, IndexNow en attente d'acceptation.
+
 ## Fichiers
 - `js/config.js` : adresse du chat n8n, délai, langue.
 - `js/api.js` : appel au chat (relais Google puis n8n direct) et messages d'erreur.
