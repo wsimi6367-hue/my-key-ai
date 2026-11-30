@@ -145,6 +145,15 @@ Langue de l'interface et des réponses : français. Devise : FCFA (XOF).
 5. Confiance : badge « vérifié le… », formulaire « retirer mon annonce », agences partenaires (widget « Nos biens sur My Key »).
 État au 30/11/2026 : site en ligne, Search Console validé (fichier + balise dans la fonction) et sitemap envoyé, site importé dans Bing, IndexNow en attente d'acceptation.
 
+## « Index LLMS » (indexation pour que les IA lisent My Key ; à reprendre quand le propriétaire écrit « Index LLMS »)
+- Tests du 30/11/2026 : ChatGPT lit My Key si on lui donne l'adresse de la page (il n'ouvre pas les liens qu'il construit lui-même) ;
+  Gemini (non connecté) et Perplexity ne lisent que les pages déjà indexées → attendre l'indexation.
+- Google Search Console : sitemap envoyé ; la page d'accueil est « Explorée, actuellement non indexée » ; quota de demandes d'indexation dépassé le 30/11.
+  Demander l'indexation, une par jour selon le quota, de : / · /pour-les-ia · /marche · /nouveautes · /recherche · /recherche/studio-a-louer/cocody ·
+  /recherche/appartement-a-louer/cocody · /recherche/villa-a-vendre/bingerville (rappel programmé le 01/12/2026 à 10h).
+- Bing : site importé depuis Search Console ; IndexNow accepté (envoi horaire automatique).
+- À suivre : Search Console → Pages (nombre indexé), Sitemaps (état) ; refaire les tests ChatGPT / Gemini (connecté) / Perplexity dans une semaine.
+
 ## Fichiers
 - `js/config.js` : adresse du chat n8n, délai, langue.
 - `js/api.js` : appel au chat (relais Google puis n8n direct) et messages d'erreur.
