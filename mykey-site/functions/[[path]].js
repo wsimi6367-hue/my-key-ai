@@ -7,6 +7,8 @@
 const DATA_URL = 'https://drive.google.com/uc?export=download&id=1oFFXKYXFvJnNjDk7uqJKlWVA9xVduWJG';
 const APP = 'https://my-key-ai.pages.dev/';
 const CACHE_SECONDS = 600;
+// Clé IndexNow (publique par nature : Bing la lit ici pour vérifier que les signalements viennent bien de nous).
+const INDEXNOW_KEY = '64f37f38ebd1828c4b61dd14aeca126b';
 
 // ---------- Données ----------
 let MEM = null; // { at, data, idx }
@@ -371,6 +373,7 @@ export async function onRequest(context) {
   if (path === '/recherche') return send(intentIndex(D, st), 'html');
   if ((m = path.match(/^\/recherche\/([a-z0-9-]+(?:\/[a-z0-9-]+)?)$/))) { const I = D.intents.get(m[1]); if (I) return send(intentPage(I, D, st), 'html'); }
   if (path === '/a-propos') return send(aboutPage(st), 'html');
+  if (path === '/' + INDEXNOW_KEY + '.txt') return send(INDEXNOW_KEY, 'txt', 200, 86400);
   if (path === '/llms.txt') return send(llmsTxt(D, st), 'txt');
   if (path === '/robots.txt') return send(robotsTxt(st), 'txt');
   if (path === '/sitemap.xml') return send(sitemap(D, st), 'xml');
