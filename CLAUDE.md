@@ -113,7 +113,7 @@ Langue de l'interface et des réponses : français. Devise : FCFA (XOF).
 
 ## Gardien anti-écrasement
 - Workflow n8n **« My Key AI – Gardien »** (id `8jAkBKBfMlKhBQyw`), actif depuis le 27/11/2026 (accord du propriétaire) :
-  toutes les 30 minutes, plus webhook `POST /webhook/mykey-gardien` protégé par un jeton (`{token, dryRun?}`, jeton hors dépôt).
+  toutes les 2 heures (à hh:14 ; toutes les 30 min jusqu'au 01/12/2026, réduit après « OKAY gardien 2 heures » à cause de la limite d'exécutions n8n), plus webhook `POST /webhook/mykey-gardien` protégé par un jeton (`{token, dryRun?}`, jeton hors dépôt).
 - Il compare l'onglet Biens à la copie de référence « My Key AI – Gardien (copie de référence, ne pas modifier) »
   (ID `1-ktuFROd2SfG_BbY-zgMxr9TdagsEylyQMzv4sJNxH4`, partagée avec le compte n8n). Écrasement = même ligne, autre ID et autre
   titre + URL, et l'ancien bien n'existe plus nulle part. Alors : le bien écrasant est recopié en fin de tableau avec un nouvel ID,
