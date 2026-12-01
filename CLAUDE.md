@@ -126,7 +126,7 @@ Langue de l'interface et des réponses : français. Devise : FCFA (XOF).
 - Dossier `mykey-site/` (voir `mykey-site/README.md`). Projet Cloudflare Pages séparé (dossier racine `mykey-site`, dossier de sortie `public`, sans build),
   pages rendues par `mykey-site/functions/[[path]].js` : fiches `/biens/BIEN-…`, recherches `/recherche/…` avec prix du marché, `/marche`, `/nouveautes`,
   `/pour-les-ia` et `/llms-full.txt` (mode d'emploi complet pour les IA : apports, adresses, exemples, règles, FAQ), `/llms.txt`, `/robots.txt` (robots IA autorisés), `/sitemap.xml`, `/api/annonces.json`, `/api/stats.json`. HTML sans JavaScript, étiquettes schema.org.
-- Données : workflow n8n **« My Key – Publication »** (id `be49AiKIh0Kx0Mbn`), chaque heure à hh:07 → fichier Drive public
+- Données : workflow n8n **« My Key – Publication »** (id `be49AiKIh0Kx0Mbn`), toutes les 3 heures à hh:07 (chaque heure jusqu'au 01/12/2026 ; réduit car la limite d'exécutions du forfait n8n a été atteinte le 01/12 à 7h45) → fichier Drive public
   « My Key - annonces publiques.json » (`1oFFXKYXFvJnNjDk7uqJKlWVA9xVduWJG`). Biens Disponibles de 60 jours au plus, ID uniques, sans doublon ;
   JAMAIS de téléphone, e-mail, lien d'origine, photo ni nom d'annonceur (retirés aussi des textes). Moins de 50 biens → rien n'est publié.
 - Le contact passe uniquement par My Key AI (lien direct `?bien=`).
