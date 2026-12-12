@@ -1,0 +1,73 @@
+{
+ "tool": "update_workflow",
+ "input": {
+  "workflowId": "be49AiKIh0Kx0Mbn",
+  "versionName": "Signalement IndexNow (Bing / ChatGPT)",
+  "versionDescription": "Après la mise à jour du fichier public : envoie à IndexNow les fiches nouvelles ou retirées (et toutes les pages la première fois).",
+  "operations": [
+   {
+    "type": "addNode",
+    "node": {
+     "name": "IndexNow List",
+     "type": "n8n-nodes-base.code",
+     "typeVersion": 2,
+     "position": [
+      880,
+      0
+     ],
+     "parameters": {
+      "mode": "runOnceForAllItems",
+      "language": "javaScript",
+      "jsCode": "// IndexNow : prévient Bing (qui sert à ChatGPT et Copilot), Yandex, Seznam… des fiches nouvelles ou retirées.\n// Changer HOST quand le vrai nom de domaine sera relié au projet Cloudflare « my-key ».\nconst HOST = 'my-key-7s8.pages.dev';\nconst KEY = '64f37f38ebd1828c4b61dd14aeca126b';\nconst base = 'https://' + HOST;\nconst data = $('Build Public Data').first().json.data;\nconst ids = data.biens.map(b => b.id);\nconst st = $getWorkflowStaticData('global');\nconst first = !Array.isArray(st.indexed) || st.host !== HOST;\nconst prev = new Set(first ? [] : st.indexed);\nconst now = new Set(ids);\nconst nouveaux = ids.filter(i => !prev.has(i));\nconst retires = first ? [] : st.indexed.filter(i => !now.has(i));\nlet urls;\nif (first) {\n  const pages = ['/', '/nouveautes', '/marche', '/recherche', '/biens', '/a-propos', '/llms.txt'];\n  urls = [...pages.map(p => base + p), ...ids.map(i => base + '/biens/' + i)];\n} else {\n  if (!nouveaux.length && !retires.length) return [];\n  urls = [base + '/', base + '/nouveautes', base + '/marche', ...[...nouveaux, ...retires].map(i => base + '/biens/' + i)];\n}\nst.indexed = ids; st.host = HOST;\nreturn [{ json: { host: HOST, key: KEY, keyLocation: base + '/' + KEY + '.txt', urlList: urls.slice(0, 10000), _nouveaux: nouveaux.length, _retires: retires.length } }];"
+     }
+    }
+   },
+   {
+    "type": "addNode",
+    "node": {
+     "name": "Notify IndexNow",
+     "type": "n8n-nodes-base.httpRequest",
+     "typeVersion": 4.2,
+     "position": [
+      1100,
+      0
+     ],
+     "parameters": {
+      "method": "POST",
+      "url": "https://api.indexnow.org/indexnow",
+      "sendBody": true,
+      "contentType": "raw",
+      "rawContentType": "application/json; charset=utf-8",
+      "body": "={{ JSON.stringify({ host: $json.host, key: $json.key, keyLocation: $json.keyLocation, urlList: $json.urlList }) }}",
+      "options": {
+       "timeout": 30000,
+       "response": {
+        "response": {
+         "fullResponse": true,
+         "neverError": true
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "addConnection",
+    "source": "Upload Public File",
+    "target": "IndexNow List"
+   },
+   {
+    "type": "addConnection",
+    "source": "IndexNow List",
+    "target": "Notify IndexNow"
+   },
+   {
+    "type": "setNodeSettings",
+    "nodeName": "Notify IndexNow",
+    "settings": {
+     "onError": "continueRegularOutput"
+    }
+   }
+  ]
+ }
+}

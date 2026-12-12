@@ -1,0 +1,15 @@
+{
+ "tool": "update_workflow",
+ "input": {
+  "workflowId": "iUXATrfSv4ckMzan",
+  "versionName": "Salutation seulement au premier message",
+  "operations": [
+   {
+    "type": "setNodeParameter",
+    "nodeName": "My Key AI Agent",
+    "path": "/text",
+    "value": "=Date : {{ $now.setZone('Africa/Abidjan').toFormat('dd/MM/yyyy HH:mm') }}\nNombre de biens disponibles : {{ $json.count }}\n\nBIENS DISPONIBLES (un par ligne, le premier champ est l'ID) :\n{{ $json.catalog }}\n\nConversation précédente :\n{{ $('Guard And Prepare').first().json.transcript || '(début de la conversation : vous pouvez saluer le client)' }}\n\nNouveau message du client :\n{{ $('Guard And Prepare').first().json.message }}\n\n(Ne dites « Bonjour » que si c'est le début de la conversation.)"
+   }
+  ]
+ }
+}

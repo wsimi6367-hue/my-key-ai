@@ -1,0 +1,15 @@
+{
+ "tool": "update_workflow",
+ "input": {
+  "workflowId": "bgQLIoCGWLElRmUz",
+  "versionName": "Option d'écriture USER_ENTERED pour dates et nombres",
+  "operations": [
+   {
+    "type": "setNodeParameter",
+    "nodeName": "Write Corrections",
+    "path": "/jsonBody",
+    "value": "={{ JSON.stringify({ valueInputOption: $('Receive Request').first().json.body.input === 'USER_ENTERED' ? 'USER_ENTERED' : 'RAW', data: $json.data }) }}"
+   }
+  ]
+ }
+}

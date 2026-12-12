@@ -1,0 +1,28 @@
+{
+ "tool": "update_workflow",
+ "input": {
+  "workflowId": "be49AiKIh0Kx0Mbn",
+  "versionName": "Publication toutes les 3 heures (économie d'exécutions)",
+  "operations": [
+   {
+    "type": "setNodeParameter",
+    "nodeName": "Toutes les heures",
+    "path": "/rule",
+    "value": {
+     "interval": [
+      {
+       "field": "hours",
+       "hoursInterval": 3,
+       "triggerAtMinute": 7
+      }
+     ]
+    }
+   },
+   {
+    "type": "renameNode",
+    "oldName": "Toutes les heures",
+    "newName": "Toutes les 3 heures"
+   }
+  ]
+ }
+}

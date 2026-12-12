@@ -1,0 +1,78 @@
+{
+ "tool": "update_workflow",
+ "input": {
+  "workflowId": "iUXATrfSv4ckMzan",
+  "versionName": "Lecture du Sheet robuste (ligne d'en-têtes retrouvée)",
+  "versionDescription": "Lit l'onglet Biens en brut via l'API Sheets et retrouve la ligne d'en-têtes où qu'elle soit (une ligne de bien avait été insérée au-dessus des en-têtes). Nettoie les valeurs #ERROR!.",
+  "operations": [
+   {
+    "type": "removeNode",
+    "nodeName": "Read Listings Sheet"
+   },
+   {
+    "type": "addNode",
+    "node": {
+     "name": "Read Listings Sheet",
+     "type": "n8n-nodes-base.httpRequest",
+     "typeVersion": 4.2,
+     "position": [
+      660,
+      300
+     ],
+     "parameters": {
+      "method": "GET",
+      "url": "https://sheets.googleapis.com/v4/spreadsheets/10gUFQ44l1SUuitSkhM0uYSMCtsmrJbXk7lHITNVbqAY/values/Biens!A1:AN3000?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING",
+      "authentication": "predefinedCredentialType",
+      "nodeCredentialType": "googleSheetsOAuth2Api",
+      "options": {
+       "timeout": 20000
+      }
+     },
+     "credentials": {
+      "googleSheetsOAuth2Api": {
+       "id": "AsRFEvXwvDLYCmnA",
+       "name": "Google Sheets account"
+      }
+     }
+    }
+   },
+   {
+    "type": "setNodeSettings",
+    "nodeName": "Read Listings Sheet",
+    "settings": {
+     "alwaysOutputData": true,
+     "onError": "continueRegularOutput",
+     "retryOnFail": true,
+     "maxTries": 2,
+     "waitBetweenTries": 1000
+    }
+   },
+   {
+    "type": "addConnection",
+    "source": "Is Blocked",
+    "sourceIndex": 1,
+    "target": "Read Listings Sheet"
+   },
+   {
+    "type": "addConnection",
+    "source": "Read Listings Sheet",
+    "target": "Build Catalog"
+   },
+   {
+    "type": "setNodeParameter",
+    "nodeName": "Build Catalog",
+    "path": "/jsCode",
+    "value": "const res = $input.first().json || {};\nconst sheetError = !!res.error || !Array.isArray(res.values);\nconst values = Array.isArray(res.values) ? res.values : [];\nconst norm = h => String(h ?? '').trim();\nconst hi = values.findIndex(r => Array.isArray(r) && r.some(c => norm(c) === 'Titre / résumé'));\nconst header = hi >= 0 ? values[hi].map(norm) : [];\nconst rows = hi < 0 ? [] : values\n  .map((r, i) => ({ r, i }))\n  .filter(({ r, i }) => i !== hi && Array.isArray(r) && r.some(c => norm(c) !== ''))\n  .map(({ r, i }) => { const o = { row_number: i + 1 }; header.forEach((h, j) => { if (h) o[h] = r[j] ?? ''; }); return o; });\nconst clean = v => { const t = String(v ?? '').trim(); return /^#(ERROR|N\\/A|REF|VALUE|NAME|DIV)/i.test(t) ? '' : t; };\nconst s = v => clean(v);\nconst num = v => { const t = clean(v); if (!t) return null; const n = Number(t.replace(/[^0-9.,]/g, '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : null; };\nconst all = [];\nconst seen = new Set();\nfor (const r of rows) {\n  const titre = s(r['Titre / résumé']);\n  if (!titre || /^exemple/i.test(titre)) continue;\n  if (s(r['Disponibilité']) !== 'Disponible') continue;\n  const loc = s(r['Localisation (choisir)']);\n  const parts = loc.split(/\\s+[–-]\\s+/);\n  const quartier = parts.length >= 3 ? parts[2] : (parts.length === 2 ? parts[1] : '');\n  let id = s(r['ID']) || ('L' + r.row_number);\n  if (seen.has(id)) id = id + '-' + r.row_number;\n  seen.add(id);\n  const commune = s(r['Commune']) || parts[0] || '';\n  all.push({\n    id, demo: false,\n    transaction: s(r['Transaction']), type: s(r['Type de bien']), titre,\n    commune: /autre/i.test(commune) ? '' : commune, zone: /autre/i.test(s(r['Zone'])) ? '' : s(r['Zone']), quartier: /autre/i.test(quartier) ? '' : quartier, repere: s(r['Repère / adresse']),\n    prix: num(r['Prix']), periodicite: s(r['Périodicité']), conditions: s(r['Conditions (caution, avance…)']),\n    surface: num(r['Surface (m²)']), pieces: num(r['Pièces']), chambres: num(r['Chambres']), sdb: num(r['Salles de bain']),\n    meuble: s(r['Meublé']), equipements: s(r['Équipements']), description: s(r['Description']).slice(0, 300),\n    publie: s(r['Date et heure de publication']),\n    contact: { nom: s(r['Publié par (nom)']), typeAnnonceur: s(r[\"Type d'annonceur\"]), telephone: /précis/i.test(s(r['Téléphone'])) ? '' : s(r['Téléphone']), whatsapp: /précis/i.test(s(r['WhatsApp'])) ? '' : s(r['WhatsApp']), email: s(r['Email']) },\n    plateforme: s(r['Plateforme']), url: s(r['URL de la publication']), image: s(r['Image principale (URL)']), autresImages: s(r['Autres images (URL)'])\n  });\n}\nconst catalog = all.slice(-400).map(b => [b.id, b.transaction, b.type, b.titre, [b.commune, b.zone, b.quartier].filter(Boolean).join(' / ') || 'lieu non précisé', b.repere, b.prix != null ? b.prix + ' FCFA' : 'prix non indiqué (voir annonce)', b.periodicite, b.conditions, b.surface ? b.surface + ' m2' : '', b.pieces != null ? b.pieces + ' pièces' : '', b.chambres != null ? b.chambres + ' ch' : '', b.sdb != null ? b.sdb + ' sdb' : '', b.meuble ? 'meublé: ' + b.meuble : '', b.equipements, b.description, b.publie ? 'publié ' + b.publie : ''].filter(Boolean).join(' | ')).join('\\n');\nconst empty = (sheetError || hi < 0) && !all.length ? '(la base des biens est momentanément indisponible : dites au client de réessayer dans quelques minutes, sans dire qu\\'il n\\'y a aucun bien)' : '(aucun bien disponible pour le moment)';\nreturn [{ json: { count: all.length, sheetError: sheetError || hi < 0, headerRow: hi + 1, catalog: catalog || empty, listings: all } }];"
+   },
+   {
+    "type": "updateNodeGroup",
+    "groupName": "Lecture des biens",
+    "nodeNames": [
+     "Read Listings Sheet",
+     "Build Catalog"
+    ],
+    "description": "Lit l'onglet Biens (en brut), retrouve la ligne d'en-têtes et garde les biens Disponibles."
+   }
+  ]
+ }
+}

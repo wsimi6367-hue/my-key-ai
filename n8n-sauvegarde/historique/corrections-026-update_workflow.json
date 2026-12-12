@@ -1,0 +1,15 @@
+{
+ "tool": "update_workflow",
+ "input": {
+  "workflowId": "bgQLIoCGWLElRmUz",
+  "versionName": "Lecture jusqu'à 10000 lignes",
+  "operations": [
+   {
+    "type": "setNodeParameter",
+    "nodeName": "Read Sheet",
+    "path": "/url",
+    "value": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/10gUFQ44l1SUuitSkhM0uYSMCtsmrJbXk7lHITNVbqAY/values:batchGet?valueRenderOption=FORMATTED_VALUE&ranges=' + encodeURIComponent('Biens!A1:AL10000') + '&ranges=' + encodeURIComponent('Quartiers!A1:E2000') + '&ranges=' + encodeURIComponent('Listes!A1:M200') + (Array.isArray($json.body.cells) ? $json.body.cells.slice(0, 50).map(c => '&ranges=' + encodeURIComponent(c.range)).join('') : '') }}"
+   }
+  ]
+ }
+}

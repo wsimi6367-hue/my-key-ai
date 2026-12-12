@@ -1,0 +1,20 @@
+{
+ "conditions": {
+  "options": {
+   "caseSensitive": true,
+   "leftValue": "",
+   "typeValidation": "loose"
+  },
+  "conditions": [
+   {
+    "leftValue": "={{ $json.blocked }}",
+    "operator": {
+     "type": "boolean",
+     "operation": "true",
+     "singleValue": true
+    }
+   }
+  ],
+  "combinator": "and"
+ }
+}

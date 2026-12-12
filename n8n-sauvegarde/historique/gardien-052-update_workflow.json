@@ -1,0 +1,32 @@
+{
+ "tool": "update_workflow",
+ "input": {
+  "workflowId": "8jAkBKBfMlKhBQyw",
+  "versionName": "Gardien toutes les 2 heures (économie d'exécutions)",
+  "operations": [
+   {
+    "type": "setNodeParameter",
+    "nodeName": "Every 30 Minutes",
+    "path": "/rule",
+    "value": {
+     "interval": [
+      {
+       "field": "hours",
+       "hoursInterval": 2,
+       "triggerAtMinute": 14
+      }
+     ]
+    }
+   },
+   {
+    "type": "renameNode",
+    "oldName": "Every 30 Minutes",
+    "newName": "Every 2 Hours"
+   },
+   {
+    "type": "setWorkflowMetadata",
+    "description": "Toutes les 2 heures (avant : 30 min, réduit le 01/12/2026 à cause de la limite d'exécutions n8n) : compare l'onglet Biens à la copie de référence ; répare les biens écrasés. Jamais de suppression."
+   }
+  ]
+ }
+}

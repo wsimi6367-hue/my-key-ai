@@ -1,0 +1,19 @@
+{
+ "tool": "update_workflow",
+ "input": {
+  "workflowId": "iUXATrfSv4ckMzan",
+  "versionName": "Onglet du fichier DÉMO",
+  "operations": [
+   {
+    "type": "setNodeParameter",
+    "nodeName": "Read Demo Sheet",
+    "path": "/sheetName",
+    "value": {
+     "__rl": true,
+     "mode": "name",
+     "value": "Untitled"
+    }
+   }
+  ]
+ }
+}

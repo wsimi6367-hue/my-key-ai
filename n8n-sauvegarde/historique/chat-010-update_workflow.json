@@ -1,0 +1,21 @@
+{
+ "tool": "update_workflow",
+ "input": {
+  "workflowId": "iUXATrfSv4ckMzan",
+  "versionName": "Retour Gemini 3 Flash + délai max 45 s",
+  "operations": [
+   {
+    "type": "setNodeParameter",
+    "nodeName": "Gemini",
+    "path": "/modelName",
+    "value": "models/gemini-3-flash-preview"
+   },
+   {
+    "type": "setWorkflowSettings",
+    "settings": {
+     "executionTimeout": 45
+    }
+   }
+  ]
+ }
+}

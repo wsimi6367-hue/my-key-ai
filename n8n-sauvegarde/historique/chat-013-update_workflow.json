@@ -1,0 +1,21 @@
+{
+ "tool": "update_workflow",
+ "input": {
+  "workflowId": "iUXATrfSv4ckMzan",
+  "versionName": "Prise en compte du profil (prénom, commune)",
+  "operations": [
+   {
+    "type": "setNodeParameter",
+    "nodeName": "Guard And Prepare",
+    "path": "/jsCode",
+    "value": "const j = $input.first().json;\nconst b = j.body || j || {};\nconst sid = String(b.sessionId || '').trim();\nconst msg = String(b.message || '').trim().slice(0, 1500);\nconst hist = Array.isArray(b.history) ? b.history.slice(-12) : [];\nconst p = b.profile && typeof b.profile === 'object' ? b.profile : null;\nconst prenom = p ? String(p.prenom || '').replace(/[^\\p{L} '\\-]/gu, '').trim().slice(0, 40) : '';\nconst commune = p ? String(p.commune || '').replace(/[^\\p{L} '\\-]/gu, '').trim().slice(0, 40) : '';\nif (!/^[a-zA-Z0-9_-]{8,64}$/.test(sid) || !msg) return [{ json: { blocked: true, reply: \"Je n'ai pas bien reçu votre message. Pouvez-vous réessayer ?\" } }];\nconst st = $getWorkflowStaticData('global');\nconst day = new Date().toISOString().slice(0, 10);\nif (st.day !== day) { st.day = day; st.counts = {}; st.total = 0; }\nst.counts = st.counts || {};\nst.counts[sid] = (st.counts[sid] || 0) + 1;\nst.total = (st.total || 0) + 1;\nif (st.counts[sid] > 80 || st.total > 3000) return [{ json: { blocked: true, reply: \"Vous avez atteint la limite de messages pour aujourd'hui. Revenez demain, je serai là pour continuer votre recherche.\" } }];\nconst transcript = hist.map(h => (h && h.role === 'user' ? 'Client' : 'My Key AI') + ' : ' + String((h && h.content) || '').slice(0, 800)).join('\\n');\nconst profil = prenom || commune ? 'Client connecté à son compte' + (prenom ? ', prénom : ' + prenom : '') + (commune ? ', commune où il cherche en priorité : ' + commune : '') + '.' : 'Client non connecté.';\nreturn [{ json: { blocked: false, sessionId: sid, message: msg, transcript, profil } }];"
+   },
+   {
+    "type": "setNodeParameter",
+    "nodeName": "My Key AI Agent",
+    "path": "/text",
+    "value": "=Date : {{ $now.setZone('Africa/Abidjan').toFormat('dd/MM/yyyy HH:mm') }}\n{{ $('Guard And Prepare').first().json.profil }} (Si une commune prioritaire est indiquée et que la demande ne précise pas de lieu, cherche d'abord dans cette commune. Tu peux appeler le client par son prénom de temps en temps.)\nNombre de biens disponibles : {{ $json.count }}\n\nBIENS DISPONIBLES (du plus récent au plus ancien ; #numéro, puis ID) :\n{{ $json.catalog }}\n\nConversation précédente :\n{{ $('Guard And Prepare').first().json.transcript || '(début de la conversation : vous pouvez saluer le client)' }}\n\nNouveau message du client :\n{{ $('Guard And Prepare').first().json.message }}\n\n(Ne dites « Bonjour » que si c'est le début de la conversation.)"
+   }
+  ]
+ }
+}

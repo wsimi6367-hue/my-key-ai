@@ -1,0 +1,7 @@
+{
+ "modelName": "models/gemini-3-flash-preview",
+ "options": {
+  "maxOutputTokens": 8192,
+  "temperature": 0.3
+ }
+}

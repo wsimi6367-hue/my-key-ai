@@ -1,0 +1,60 @@
+{
+ "tool": "update_workflow",
+ "input": {
+  "workflowId": "iUXATrfSv4ckMzan",
+  "versionName": "Présélection des annonces (réponses plus rapides)",
+  "versionDescription": "Avant l'IA : ne garde que les annonces du type et de la transaction demandés (selon le message et les derniers messages du client), en version courte, 120 au maximum. Repli sur tout le catalogue si la présélection est trop maigre. Délai max porté à 55 s.",
+  "operations": [
+   {
+    "type": "addNode",
+    "node": {
+     "name": "Shrink Catalog",
+     "type": "n8n-nodes-base.code",
+     "typeVersion": 2,
+     "position": [
+      1210,
+      160
+     ],
+     "parameters": {
+      "mode": "runOnceForAllItems",
+      "language": "javaScript",
+      "jsCode": "const cat = $input.first().json || {};\nconst g = $('Guard And Prepare').first().json || {};\nconst listings = Array.isArray(cat.listings) ? cat.listings : [];\nconst n = v => String(v || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');\nconst recentClient = String(g.transcript || '').split('\\n').filter(l => l.startsWith('Client')).slice(-3).join(' ');\nconst text = ' ' + n(g.message + ' ' + recentClient) + ' ';\nconst TYPES = [\n  ['Studio', /\\bstudios?\\b/],\n  ['Chambre', /\\bchambres? salon\\b|\\bentree couchee\\b/],\n  ['Appartement', /\\bappart|\\bappartements?\\b|\\b\\d\\s*pieces?\\b/],\n  ['Villa', /\\bvillas?\\b/],\n  ['Duplex', /\\bduplex|\\btriplex/],\n  ['Maison', /\\bmaisons?\\b|\\bbasse\\b/],\n  ['Terrain', /\\bterrains?\\b|\\blots?\\b|\\bparcelles?\\b/],\n  ['Bureau', /\\bbureaux?\\b/],\n  ['Magasin / local commercial', /\\bmagasins?\\b|\\bboutiques?\\b|\\blocal commercial\\b/],\n  ['Entrepôt', /\\bentrepots?\\b|\\bhangars?\\b/],\n];\nconst types = new Set(TYPES.filter(([, re]) => re.test(text)).map(([t]) => t));\nif (types.has('Villa') || types.has('Duplex')) { types.add('Villa'); types.add('Duplex'); }\nlet tx = null;\nif (/\\blou(er|e|ez)\\b|\\blocation\\b|\\bloyer\\b/.test(text)) tx = 'Location';\nif (/\\bachet|\\bachat\\b|\\bvendre\\b|\\bvente\\b/.test(text)) tx = tx ? null : 'Vente';\nlet pick = listings;\nconst byType = types.size ? listings.filter(b => types.has(b.type)) : listings;\nconst byBoth = tx ? byType.filter(b => !b.transaction || b.transaction === tx) : byType;\nif (byBoth.length >= 4) pick = byBoth; else if (byType.length >= 4) pick = byType;\npick = pick.slice(0, 120);\nconst cut = (s, k) => { s = String(s || ''); return s.length > k ? s.slice(0, k) + '…' : s; };\nconst lines = pick.map((b, k) => ['#' + (k + 1), b.id, b.publie ? 'publié ' + b.publie : '', b.transaction, b.type, cut(b.titre, 90), [b.commune, b.zone, b.quartier].filter(Boolean).join(' / ') || 'lieu non précisé', cut(b.repere, 50), b.prix != null ? b.prix + ' FCFA' : 'prix à confirmer', b.periodicite, cut(b.conditions, 50), [b.pieces != null ? b.pieces + ' p' : '', b.chambres != null ? b.chambres + ' ch' : '', b.sdb != null ? b.sdb + ' sdb' : ''].filter(Boolean).join(' '), b.meuble === 'Oui' ? 'meublé' : '', cut(b.equipements, 70), cut(b.description, 90)].filter(Boolean).join(' | '));\nconst head = pick.length < listings.length ? '(Présélection : ' + pick.length + ' annonces sur ' + listings.length + ' disponibles, selon le type de bien demandé.)\\n' : '';\nreturn [{ json: { ...cat, catalog: lines.length ? head + lines.join('\\n') : cat.catalog, preselection: pick.length } }];"
+     }
+    }
+   },
+   {
+    "type": "removeConnection",
+    "source": "Build Catalog",
+    "target": "My Key AI Agent"
+   },
+   {
+    "type": "addConnection",
+    "source": "Build Catalog",
+    "target": "Shrink Catalog"
+   },
+   {
+    "type": "addConnection",
+    "source": "Shrink Catalog",
+    "target": "My Key AI Agent"
+   },
+   {
+    "type": "setWorkflowSettings",
+    "settings": {
+     "executionTimeout": 55
+    }
+   },
+   {
+    "type": "updateNodeGroup",
+    "groupName": "Lecture des biens",
+    "nodeNames": [
+     "Read Listings Sheet",
+     "Read Phone Formulas",
+     "Recover Phones",
+     "Build Catalog",
+     "Shrink Catalog"
+    ],
+    "description": "Lit l'onglet Biens, récupère les numéros, garde les biens Disponibles et présélectionne ceux du type demandé."
+   }
+  ]
+ }
+}

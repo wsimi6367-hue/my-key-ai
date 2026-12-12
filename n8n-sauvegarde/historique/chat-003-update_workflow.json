@@ -1,0 +1,41 @@
+{
+ "tool": "update_workflow",
+ "input": {
+  "workflowId": "iUXATrfSv4ckMzan",
+  "versionName": "Groupes lisibles sur le canevas",
+  "operations": [
+   {
+    "type": "setNodeGroups",
+    "nodeGroups": [
+     {
+      "name": "Contrôle du message",
+      "nodeNames": [
+       "Guard And Prepare",
+       "Is Blocked"
+      ],
+      "description": "Vérifie le message et la session, limite le nombre de messages par jour."
+     },
+     {
+      "name": "Lecture des biens",
+      "nodeNames": [
+       "Read Listings Sheet",
+       "Read Demo Sheet",
+       "Build Catalog"
+      ],
+      "description": "Lit le Sheet des biens (et le fichier DÉMO s'il existe), garde les biens Disponibles."
+     },
+     {
+      "name": "Réponse de l'IA",
+      "nodeNames": [
+       "My Key AI Agent",
+       "Gemini",
+       "Shape Reply",
+       "Respond Reply"
+      ],
+      "description": "Gemini choisit les biens et rédige la réponse, renvoyée à l'appli avec les fiches."
+     }
+    ]
+   }
+  ]
+ }
+}

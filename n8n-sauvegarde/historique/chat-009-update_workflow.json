@@ -1,0 +1,15 @@
+{
+ "tool": "update_workflow",
+ "input": {
+  "workflowId": "iUXATrfSv4ckMzan",
+  "versionName": "Gemini 3.8 Flash",
+  "operations": [
+   {
+    "type": "setNodeParameter",
+    "nodeName": "Gemini",
+    "path": "/modelName",
+    "value": "models/gemini-3.8-flash"
+   }
+  ]
+ }
+}

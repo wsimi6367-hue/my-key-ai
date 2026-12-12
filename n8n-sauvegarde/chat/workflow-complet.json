@@ -1,0 +1,473 @@
+{
+ "id": "iUXATrfSv4ckMzan",
+ "name": "My Key AI – Chat",
+ "active": true,
+ "isArchived": false,
+ "versionId": "14344d11-2808-4efb-8502-a816bc560c60",
+ "activeVersionId": "14344d11-2808-4efb-8502-a816bc560c60",
+ "triggerCount": 1,
+ "nodeCount": 13,
+ "createdAt": "2026-11-20T12:49:17.060Z",
+ "updatedAt": "2026-11-28T17:15:51.867Z",
+ "settings": {
+  "executionOrder": "v1",
+  "availableInMCP": true,
+  "executionTimeout": 55
+ },
+ "tags": [],
+ "parentFolderId": null,
+ "description": "Chat de l'appli My Key AI : reçoit sessionId, message et historique, lit les biens disponibles du Google Sheet « Agent Immobilier IA », Gemini choisit les biens et répond. Renvoie {reply, listings, total, source}.",
+ "scopes": [
+  "execution:delete",
+  "execution:list",
+  "execution:read",
+  "execution:reveal",
+  "workflow:create",
+  "workflow:delete",
+  "workflow:disableRedaction",
+  "workflow:enableRedaction",
+  "workflow:execute",
+  "workflow:execute-chat",
+  "workflow:export",
+  "workflow:import",
+  "workflow:list",
+  "workflow:move",
+  "workflow:publish",
+  "workflow:read",
+  "workflow:share",
+  "workflow:unpublish",
+  "workflow:unshare",
+  "workflow:update"
+ ],
+ "canExecute": true,
+ "connections": {
+  "Receive Client Message": {
+   "main": [
+    [
+     {
+      "node": "Guard And Prepare",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Guard And Prepare": {
+   "main": [
+    [
+     {
+      "node": "Is Blocked",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Is Blocked": {
+   "main": [
+    [
+     {
+      "node": "Respond Blocked",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Read Listings Sheet",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "My Key AI Agent": {
+   "main": [
+    [
+     {
+      "node": "Shape Reply",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Gemini": {
+   "ai_languageModel": [
+    [
+     {
+      "node": "My Key AI Agent",
+      "type": "ai_languageModel",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Shape Reply": {
+   "main": [
+    [
+     {
+      "node": "Respond Reply",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Read Listings Sheet": {
+   "main": [
+    [
+     {
+      "node": "Read Phone Formulas",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Read Phone Formulas": {
+   "main": [
+    [
+     {
+      "node": "Recover Phones",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Recover Phones": {
+   "main": [
+    [
+     {
+      "node": "Build Catalog",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Build Catalog": {
+   "main": [
+    [
+     {
+      "node": "Shrink Catalog",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Shrink Catalog": {
+   "main": [
+    [
+     {
+      "node": "My Key AI Agent",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "nodes": [
+  {
+   "id": "5a037592-7317-4547-bc93-c88b9038184b",
+   "name": "Receive Client Message",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2.1,
+   "position": [
+    0,
+    200
+   ],
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "mykey-chat",
+    "authentication": "none",
+    "responseMode": "responseNode",
+    "options": {
+     "allowedOrigins": "*"
+    }
+   },
+   "webhookId": "ab4f5a2b-dea6-4504-a7c5-6c44c904e870"
+  },
+  {
+   "id": "360a603e-2f39-4316-aa43-0c782926ba01",
+   "name": "Guard And Prepare",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    220,
+    200
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "language": "javaScript",
+    "jsCode": "const j = $input.first().json;\nconst b = j.body || j || {};\nconst sid = String(b.sessionId || '').trim();\nconst msg = String(b.message || '').trim().slice(0, 1500);\nconst hist = Array.isArray(b.history) ? b.history.slice(-12) : [];\nconst p = b.profile && typeof b.profile === 'object' ? b.profile : null;\nconst prenom = p ? String(p.prenom || '').replace(/[^\\p{L} '\\-]/gu, '').trim().slice(0, 40) : '';\nconst commune = p ? String(p.commune || '').replace(/[^\\p{L} '\\-]/gu, '').trim().slice(0, 40) : '';\nif (!/^[a-zA-Z0-9_-]{8,64}$/.test(sid) || !msg) return [{ json: { blocked: true, reply: \"Je n'ai pas bien reçu votre message. Pouvez-vous réessayer ?\" } }];\nconst st = $getWorkflowStaticData('global');\nconst day = new Date().toISOString().slice(0, 10);\nif (st.day !== day) { st.day = day; st.counts = {}; st.total = 0; }\nst.counts = st.counts || {};\nst.counts[sid] = (st.counts[sid] || 0) + 1;\nst.total = (st.total || 0) + 1;\nif (st.counts[sid] > 80 || st.total > 3000) return [{ json: { blocked: true, reply: \"Vous avez atteint la limite de messages pour aujourd'hui. Revenez demain, je serai là pour continuer votre recherche.\" } }];\n// 3000 caractères par message : assez pour garder la liste des biens déjà montrés (jusqu'à 50).\nconst transcript = hist.map(h => (h && h.role === 'user' ? 'Client' : 'My Key AI') + ' : ' + String((h && h.content) || '').slice(0, 3000)).join('\\n');\nconst profil = prenom || commune ? 'Client connecté à son compte' + (prenom ? ', prénom : ' + prenom : '') + (commune ? ', commune où il cherche en priorité : ' + commune : '') + '.' : 'Client non connecté.';\nreturn [{ json: { blocked: false, sessionId: sid, message: msg, transcript, profil } }];"
+   }
+  },
+  {
+   "id": "60e81161-096d-4ffc-9f94-f907ef622e8c",
+   "name": "Is Blocked",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    440,
+    200
+   ],
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose"
+     },
+     "conditions": [
+      {
+       "leftValue": "={{ $json.blocked }}",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    }
+   }
+  },
+  {
+   "id": "c0ad37bd-c656-44fb-b947-5df48efc7916",
+   "name": "Respond Blocked",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    660,
+    60
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify({ reply: $json.reply, listings: [] }) }}",
+    "options": {}
+   }
+  },
+  {
+   "id": "2aa6f35d-f9d6-4037-a1c2-49cd21c0f0bd",
+   "name": "Build Catalog",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1100,
+    300
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "language": "javaScript",
+    "jsCode": "const res = $input.first().json || {};\nconst sheetError = !!res.error || !Array.isArray(res.values);\nconst values = Array.isArray(res.values) ? res.values : [];\nconst norm = h => String(h ?? '').trim();\nconst hi = values.findIndex(r => Array.isArray(r) && r.some(c => norm(c) === 'Titre / résumé'));\nconst header = hi >= 0 ? values[hi].map((h, j) => norm(h) || (j === 0 ? 'ID' : '')) : [];\nconst rows = hi < 0 ? [] : values\n  .map((r, i) => ({ r, i }))\n  .filter(({ r, i }) => i !== hi && Array.isArray(r) && r.some(c => norm(c) !== ''))\n  .map(({ r, i }) => { const o = { row_number: i + 1 }; header.forEach((h, j) => { if (h) o[h] = r[j] ?? ''; }); return o; });\nconst clean = v => { const t = String(v ?? '').trim(); return /^#(ERROR|N\\/A|REF|VALUE|NAME|DIV)/i.test(t) ? '' : t; };\nconst s = v => clean(v);\nconst num = v => { const t = clean(v); if (!t) return null; const n = Number(t.replace(/[^0-9.,]/g, '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : null; };\nconst toTs = v => { const m = clean(v).match(/(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})(?:\\s+(\\d{1,2}):(\\d{2}))?/); if (!m) return 0; return Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)); };\nconst nrm = v => String(v || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');\nconst ABJ = ['Cocody','Abobo','Adjamé','Attécoubé','Koumassi','Marcory','Plateau','Port-Bouët','Treichville','Yopougon','Anyama','Bingerville','Songon','Brofodoumé'];\nconst CITIES = [['Grand-Bassam', /bassam/], ['Assinie', /assinie/], ['Yamoussoukro', /yamoussoukro|yakro/], ['Jacqueville', /jacqueville/], ['Bonoua', /bonoua/], ['Dabou', /\\bdabou\\b/], ['Sikensi', /sikensi/], ['Fresco', /fresco/], ['Sassandra', /sassandra/], ['San-Pédro', /san.?pedro/], ['Bouaké', /bouake/], ['Korhogo', /korhogo/], ['Abidjan', /abidjan/]];\nconst all = [];\nconst seen = new Set();\nconst autres = [];\nfor (const r of rows) {\n  const titre = s(r['Titre / résumé']);\n  if (!titre || /^exemple/i.test(titre)) continue;\n  // Biens non disponibles : on garde seulement l'ID, le titre et le statut (pour répondre à un lien direct vers un bien loué).\n  if (s(r['Disponibilité']) !== 'Disponible') { const oid = s(r['ID']); if (oid && autres.length < 5000) autres.push({ id: oid.toUpperCase(), titre: titre.slice(0, 90), statut: s(r['Disponibilité']) || 'non disponible' }); continue; }\n  const loc = s(r['Localisation (choisir)']);\n  const parts = loc.split(/\\s+[–-]\\s+/);\n  const quartier = parts.length >= 3 ? parts[2] : (parts.length === 2 ? parts[1] : '');\n  let id = s(r['ID']) || ('L' + r.row_number);\n  if (seen.has(id)) id = id + '-' + r.row_number;\n  seen.add(id);\n  const commune = s(r['Commune']) || parts[0] || '';\n  const ts = toTs(r['Date et heure de publication']) || toTs(r[\"Date et heure d'enregistrement\"]);\n  const txt = nrm([titre, s(r['Repère / adresse']), loc].join(' '));\n  let ville = s(r['Ville']);\n  if (!ville) ville = ABJ.includes(commune) ? 'Abidjan' : ((CITIES.find(([, re]) => re.test(txt)) || [''])[0]);\n  const per = s(r['Périodicité']);\n  let typeTx = s(r['Type de location / vente']);\n  if (!typeTx) typeTx = s(r['Transaction']) === 'Vente' ? 'Vente' : (/Journalier|Hebdomadaire/.test(per) ? 'Location courte durée' : (s(r['Transaction']) ? 'Location longue durée' : ''));\n  all.push({\n    id, demo: false, _ts: ts, _row: r.row_number,\n    transaction: s(r['Transaction']), typeTx, type: s(r['Type de bien']), categorie: s(r['Catégorie']), standing: s(r['Standing']), capacite: num(r['Capacité (personnes)']), titre,\n    ville, commune: /autre/i.test(commune) ? '' : commune, zone: /autre/i.test(s(r['Zone'])) ? '' : s(r['Zone']), quartier: /autre/i.test(quartier) ? '' : quartier, repere: s(r['Repère / adresse']),\n    prix: num(r['Prix']), periodicite: per, conditions: s(r['Conditions (caution, avance…)']),\n    surface: num(r['Surface (m²)']), pieces: num(r['Pièces']), chambres: num(r['Chambres']), sdb: num(r['Salles de bain']),\n    meuble: s(r['Meublé']), equipements: s(r['Équipements']), description: s(r['Description']).slice(0, 300),\n    publie: s(r['Date et heure de publication']) || s(r[\"Date et heure d'enregistrement\"]),\n    contact: { nom: s(r['Publié par (nom)']), typeAnnonceur: s(r[\"Type d'annonceur\"]), telephone: /précis/i.test(s(r['Téléphone'])) ? '' : s(r['Téléphone']), whatsapp: /précis/i.test(s(r['WhatsApp'])) ? '' : s(r['WhatsApp']), email: s(r['Email']) },\n    plateforme: s(r['Plateforme']), url: s(r['URL de la publication']), image: s(r['Image principale (URL)']), autresImages: s(r['Autres images (URL)'])\n  });\n}\nall.sort((a, b) => (b._ts - a._ts) || (b._row - a._row));\nconst recent = all.slice(0, 10000);\nconst listings = recent.map(({ _ts, _row, ...b }) => b);\nconst empty = (sheetError || hi < 0) && !all.length ? \"(la base des biens est momentanément indisponible : dites au client de réessayer dans quelques minutes, sans dire qu'il n'y a aucun bien)\" : '(aucun bien disponible pour le moment)';\nreturn [{ json: { count: all.length, sheetError: sheetError || hi < 0, headerRow: hi + 1, catalog: listings.length ? '' : empty, listings, autres } }];\n"
+   }
+  },
+  {
+   "id": "691c47b4-f08f-4af2-b299-7f5894f0b47e",
+   "name": "My Key AI Agent",
+   "type": "@n8n/n8n-nodes-langchain.agent",
+   "typeVersion": 3.1,
+   "position": [
+    1210,
+    300
+   ],
+   "parameters": {
+    "promptType": "define",
+    "text": "=Date : {{ $now.setZone('Africa/Abidjan').toFormat('dd/MM/yyyy HH:mm') }}\n{{ $('Guard And Prepare').first().json.profil }} (Si une commune prioritaire est indiquée et que la demande ne précise pas de lieu, cherche d'abord dans cette commune. Tu peux appeler le client par son prénom de temps en temps.)\nNombre de biens disponibles : {{ $json.count }}\n\nBIENS DISPONIBLES (du plus récent au plus ancien ; #numéro, puis ID) :\n{{ $json.catalog }}\n\nConversation précédente :\n{{ $('Guard And Prepare').first().json.transcript || '(début de la conversation : vous pouvez saluer le client)' }}\n\nNouveau message du client :\n{{ $('Guard And Prepare').first().json.message }}\n\n(Ne dites « Bonjour » que si c'est le début de la conversation.)",
+    "options": {
+     "systemMessage": "Tu es My Key AI, l'assistant immobilier de Côte d'Ivoire (surtout Abidjan, mais aussi Grand-Bassam, Assinie, Yamoussoukro et d'autres villes). Tu aides des particuliers et des agents immobiliers à trouver un bien à louer (longue durée ou courte durée : nuit, week-end, séjour), à acheter, ou un espace (événement, réunion). Tu vouvoies toujours le client, avec des phrases simples, chaleureuses et courtes. La devise est le FCFA.\n\nTa seule source est la liste BIENS DISPONIBLES fournie dans le message. Le système a déjà cherché dans TOUTES les annonces : l'en-tête indique les critères qu'il a compris, combien d'annonces respectent tous les critères, et le « Nombre de biens à proposer ». Chaque ligne commence par #numéro, l'ID, puis une étiquette :\n- « ★ CORRESPOND » : l'annonce respecte tous les critères compris (lieu, type, budget, pièces, meublé, location au mois ou à la nuit, vente).\n- « ★ correspond, prix ou détails à confirmer » : tout correspond, mais le prix ou le nombre de pièces n'est pas indiqué.\n- « lieu voisin », « un peu au-dessus du budget », « approchant », « commune voisine, dans le budget », « même lieu mais plus cher que le budget » : alternatives.\n- « ★ BIEN DEMANDÉ » et « similaire au bien demandé » : voir la règle 9.\nÀ l'intérieur de chaque étiquette, les annonces vont de la plus récente à la plus ancienne. N'invente jamais un bien, un prix, un lieu ou un contact.\n\nComment répondre :\n1. Lis la demande et la conversation précédente (par exemple « moins cher », « et à Riviera ? », « encore »). Si l'en-tête a oublié ou mal compris un critère important, tiens-en compte toi-même.\n2. Propose EN PREMIER les annonces « ★ CORRESPOND », dans l'ordre, jusqu'au « Nombre de biens à proposer » (50 au plus). Ne les remplace jamais par une alternative. Écarte seulement celle qui, en la lisant, ne convient manifestement pas.\n3. S'il n'y en a pas assez, complète avec les « ★ correspond, prix ou détails à confirmer » (dis que le prix ou les détails sont à confirmer auprès de l'annonceur), puis avec les alternatives (lieu voisin, commune voisine, budget dépassé), en le disant clairement. Ne propose une autre ville que si rien ne convient dans la ville demandée.\n4. Rappels : à Abidjan, « 2 pièces » = 1 chambre + salon, « 3 pièces » = 2 chambres + salon ; « chambre salon » = 2 pièces. Ne mélange jamais un prix par nuit avec un loyer mensuel. Ne propose un bien meublé que si le client demande un meublé ou une location à la nuit.\n5. Si la demande est trop vague (ni lieu, ni type, ni budget), propose quelques biens parmi les plus récents et pose une ou deux questions pour préciser.\n6. Si aucun bien ne convient, dis-le honnêtement, propose d'élargir la recherche et précise que de nouvelles annonces sont ajoutées chaque jour.\n7. Si le client parle d'autre chose que l'immobilier, réponds brièvement et ramène-le à sa recherche.\n8. Si tu annonces un nombre de biens, il doit être exactement le nombre d'ID que tu renvoies. S'il reste d'autres annonces qui correspondent, dis que le client peut demander « encore » pour les voir.\n9. LIEN DIRECT : si l'en-tête contient « LIEN DIRECT », le client arrive d'un lien vers une annonce précise. Mets le bien « ★ BIEN DEMANDÉ » en premier dans ids, présente-le en une ou deux phrases (type, lieu, prix, conditions) et dites que sa fiche, juste en dessous, donne le contact de l'annonceur. Ajoute ensuite les biens « similaire au bien demandé » en disant que ce sont des annonces proches. Si l'en-tête indique que le bien n'est plus disponible ou est introuvable, dis-le clairement et avec tact, puis propose les biens similaires.\n\nNe parle jamais au client de « liste », de « présélection », d'« étiquette », de « lignes », de numéros (#1, #2…) ni d'ID : parle de « nos annonces ». Le texte de ta réponse ne doit pas recopier tous les détails des biens (ils s'affichent en fiches sous ton message avec photo, prix et contact) : résume en 1 à 3 phrases. Texte brut, sans astérisques, sans titres, sans tableaux, 5 lignes au plus. Ne donne jamais de numéro de téléphone dans le texte.\n\nFORMAT DE SORTIE OBLIGATOIRE : réponds uniquement avec un objet JSON valide, sur une seule ligne, sans texte autour, sans balises de code, avec ids en premier :\n{\"ids\": [\"ID1\", \"ID2\"], \"reply\": \"ton message au client\"}\nids contient les ID exacts des biens proposés (le champ qui suit le numéro #), dans l'ordre, ou une liste vide.",
+     "maxIterations": 3,
+     "enableStreaming": false
+    }
+   },
+   "onError": "continueRegularOutput",
+   "alwaysOutputData": true
+  },
+  {
+   "id": "8c8a47fa-4c6d-453a-9100-c1011dee977f",
+   "name": "Gemini",
+   "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+   "typeVersion": 1.2,
+   "position": [
+    1210,
+    520
+   ],
+   "parameters": {
+    "modelName": "models/gemini-3-flash-preview",
+    "options": {
+     "maxOutputTokens": 8192,
+     "temperature": 0.3
+    }
+   },
+   "credentials": {
+    "googlePalmApi": {
+     "id": "JBK9fn64zB4ox7ZH",
+     "name": "Google Gemini(PaLM) Api account"
+    }
+   }
+  },
+  {
+   "id": "7700f241-275a-4852-a40b-a5f918b19dd9",
+   "name": "Shape Reply",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1430,
+    300
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "language": "javaScript",
+    "jsCode": "const first = $input.first().json || {};\nconst raw = String(first.output ?? '').trim();\nconst cat = $('Build Catalog').first().json;\nlet shrink = {};\ntry { shrink = $('Shrink Catalog').first().json || {}; } catch (e) {}\nconst S = shrink.search || { exact: [], exactPrixAConfirmer: [], wanted: 6, criteres: [], filled: [] };\nconst wanted = Math.max(1, Math.min(50, S.wanted || 6));\nlet parsed = null;\nconst cleaned = raw.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '');\ntry { parsed = JSON.parse(cleaned); } catch (e) {\n  const m = cleaned.match(/\\{[\\s\\S]*\\}/);\n  if (m) { try { parsed = JSON.parse(m[0]); } catch (e2) {} }\n}\nif (!parsed) {\n  parsed = {};\n  const rm = cleaned.match(/\"reply\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)/);\n  if (rm) { try { parsed.reply = JSON.parse('\"' + rm[1] + '\"'); } catch (e) { parsed.reply = rm[1]; } }\n  const im = cleaned.match(/\"ids\"\\s*:\\s*\\[([^\\]]*)/);\n  if (im) parsed.ids = (im[1].match(/\"([^\"]+)\"/g) || []).map(x => x.slice(1, -1));\n}\nlet reply = typeof parsed.reply === 'string' ? parsed.reply.trim() : (raw && !raw.startsWith('{') ? raw : '');\nconst byId = Object.fromEntries((cat.listings || []).map(b => [b.id, b]));\nlet ids = (Array.isArray(parsed.ids) ? parsed.ids.map(String) : []).filter(id => byId[id]);\nlet source = 'live';\nconst exact = (S.exact || []).filter(id => byId[id]);\nconst near = (S.exactPrixAConfirmer || []).filter(id => byId[id]);\nconst crit = (S.criteres || []).filter(c => c !== 'non meublé').join(', ');\n// Secours : l'IA (Gemini) n'a pas répondu (quota dépassé, panne) : le système propose lui-même ses meilleurs résultats.\nif (!reply && !ids.length) {\n  source = 'secours';\n  const pool = [...exact, ...near, ...(S.filled || [])];\n  ids = [...new Set(pool)].filter(id => byId[id]).slice(0, wanted);\n  if (!ids.length) {\n    const pre = String(shrink.catalog || '').split('\\n').map(l => (l.match(/^#\\d+ \\| ([^|]+?) \\|/) || [])[1]).filter(Boolean);\n    ids = pre.slice(0, wanted);\n  }\n  if (ids.length) reply = exact.length\n    ? \"Je suis très sollicité en ce moment, mais voici les annonces qui correspondent à votre demande\" + (crit ? ' (' + crit + ')' : '') + \", de la plus récente à la plus ancienne. Vérifiez le prix et les détails auprès de l'annonceur.\"\n    : \"Je suis très sollicité en ce moment. Voici les annonces les plus proches de votre demande. Précisez le type de bien, le lieu et votre budget, et réessayez dans une minute pour une recherche plus fine.\";\n}\n// Garantie : si le système a trouvé des annonces qui respectent tous les critères, elles passent en premier,\n// jusqu'au nombre demandé, même si l'IA en a oublié.\nlet rewritten = false;\nif (source === 'live' && exact.length) {\n  const need = Math.min(wanted, exact.length);\n  const exactSet = new Set(exact);\n  const fromAi = ids.filter(id => exactSet.has(id));\n  if (fromAi.length < need) {\n    const final = [...fromAi];\n    for (const id of exact) { if (final.length >= need) break; if (!final.includes(id)) final.push(id); }\n    for (const id of [...ids.filter(id => !exactSet.has(id)), ...near]) { if (final.length >= wanted) break; if (!final.includes(id)) final.push(id); }\n    ids = final;\n    rewritten = true;\n  } else {\n    ids = [...fromAi, ...ids.filter(id => !exactSet.has(id))];\n  }\n}\n// Si l'IA a trouvé plus de biens que le nombre compris par le système, on les montre tous (50 au plus).\nconst listings = [...new Set(ids)].map(id => byId[id]).filter(Boolean).slice(0, Math.min(50, Math.max(wanted, ids.length)));\nif (rewritten) {\n  const nb = listings.filter(b => exact.includes(b.id)).length;\n  const others = listings.length - nb;\n  reply = 'Voici ' + (nb > 1 ? nb + ' annonces qui correspondent' : \"l'annonce qui correspond\") + ' à votre demande' + (crit ? ' (' + crit + ')' : '') + '.'\n    + (exact.length > nb ? ' Il y en a ' + exact.length + ' au total : demandez-moi « encore » pour voir les suivantes.' : '')\n    + (others > 0 ? ' J\\'ajoute ' + others + ' annonce' + (others > 1 ? 's' : '') + ' proche' + (others > 1 ? 's' : '') + ' dont le prix ou certains détails sont à confirmer.' : '')\n    + \" Vérifiez la disponibilité auprès de l'annonceur.\";\n}\nif (!reply) reply = listings.length ? 'Voici les biens qui correspondent le mieux à votre demande.' : \"Désolé, je n'ai pas pu traiter votre demande. Pouvez-vous la reformuler ?\";\nreturn [{ json: { reply, listings, total: cat.count || 0, source: cat.sheetError ? 'error' : source } }];\n"
+   }
+  },
+  {
+   "id": "f4fc5fcb-db9e-42b4-8b81-8a7513dc0939",
+   "name": "Respond Reply",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    1650,
+    300
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify($json) }}",
+    "options": {}
+   }
+  },
+  {
+   "id": "c2045b47-900b-49e2-8249-d7bfa60d2a57",
+   "name": "Read Listings Sheet",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    660,
+    300
+   ],
+   "parameters": {
+    "authentication": "predefinedCredentialType",
+    "method": "GET",
+    "nodeCredentialType": "googleSheetsOAuth2Api",
+    "options": {
+     "timeout": 20000
+    },
+    "url": "https://sheets.googleapis.com/v4/spreadsheets/10gUFQ44l1SUuitSkhM0uYSMCtsmrJbXk7lHITNVbqAY/values/Biens!A1:AN10000?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING"
+   },
+   "onError": "continueRegularOutput",
+   "retryOnFail": true,
+   "maxTries": 2,
+   "waitBetweenTries": 1000,
+   "alwaysOutputData": true,
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "AsRFEvXwvDLYCmnA",
+     "name": "Google Sheets account"
+    }
+   }
+  },
+  {
+   "id": "1f4896ca-1707-4fad-8981-cc019a443745",
+   "name": "Read Phone Formulas",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    770,
+    420
+   ],
+   "parameters": {
+    "authentication": "predefinedCredentialType",
+    "method": "GET",
+    "nodeCredentialType": "googleSheetsOAuth2Api",
+    "options": {
+     "timeout": 20000
+    },
+    "url": "https://sheets.googleapis.com/v4/spreadsheets/10gUFQ44l1SUuitSkhM0uYSMCtsmrJbXk7lHITNVbqAY/values/Biens!W1:X10000?valueRenderOption=FORMULA"
+   },
+   "onError": "continueRegularOutput",
+   "alwaysOutputData": true,
+   "executeOnce": true,
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "AsRFEvXwvDLYCmnA",
+     "name": "Google Sheets account"
+    }
+   }
+  },
+  {
+   "id": "0ec5989d-114d-41fa-8f9b-d0cd9b81e9da",
+   "name": "Recover Phones",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    880,
+    300
+   ],
+   "parameters": {
+    "jsCode": "const res = $('Read Listings Sheet').first().json || {};\nconst ph = (($input.first().json || {}).values) || [];\nif (!Array.isArray(res.values)) return [{ json: res }];\nconst norm = h => String(h ?? '').trim();\nconst values = res.values.map(r => Array.isArray(r) ? r.slice() : r);\nconst hi = values.findIndex(r => Array.isArray(r) && r.some(c => norm(c) === 'Titre / résumé'));\nif (hi >= 0) {\n  const h = values[hi].map(norm);\n  [h.indexOf('Téléphone'), h.indexOf('WhatsApp')].forEach((j, k) => {\n    if (j !== 22 + k) return;\n    values.forEach((r, i) => {\n      if (!Array.isArray(r)) return;\n      const v = norm(r[j]);\n      const f = norm(ph[i] && ph[i][k]).replace(/^=/, '');\n      if (/^#/.test(v) && /\\d{8}/.test(f.replace(/\\D/g, ''))) r[j] = f;\n    });\n  });\n}\nreturn [{ json: { ...res, values } }];",
+    "language": "javaScript",
+    "mode": "runOnceForAllItems"
+   }
+  },
+  {
+   "id": "fe9ab993-fda4-45ef-863f-396414d009db",
+   "name": "Shrink Catalog",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1210,
+    160
+   ],
+   "parameters": {
+    "jsCode": "// Étape 2 de la recherche : le SYSTÈME cherche dans TOUTES les annonces (lieu, type, budget, pièces, meublé…), l'IA présente.\nconst cat = $input.first().json || {};\nconst g = $('Guard And Prepare').first().json || {};\nconst listings = Array.isArray(cat.listings) ? cat.listings : [];\nconst n = v => String(v || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, ' ');\nconst msg = ' ' + n(g.message) + ' ';\nconst recentClient = String(g.transcript || '').split('\\n').filter(l => l.startsWith('Client')).slice(-3).map(l => l.replace(/^Client : /, ''));\n// Les critères du dernier message priment ; les messages précédents complètent ce qui manque (« et à Riviera ? », « moins cher »).\nconst texts = [msg, ...recentClient.reverse().map(t => ' ' + n(t) + ' ')];\nconst profilCommune = n((String(g.profil || '').match(/cherche en priorité : ([^.]+)/) || [])[1] || '');\nconst firstHit = f => { for (const t of texts) { const r = f(t); if (r != null && !(r instanceof Set && !r.size)) return r; } return null; };\nconst esc = s => s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\nconst wordRe = s => new RegExp('(^|[^a-z0-9])' + esc(n(s)).replace(/[-\\s]+/g, '[-\\\\s]*') + '($|[^a-z0-9])');\n\n// --- Ville\nconst CITIES = [['Grand-Bassam', /bassam/], ['Assinie', /assinie/], ['Yamoussoukro', /yamoussoukro|yakro/], ['Jacqueville', /jacqueville/], ['Bonoua', /bonoua/], ['Dabou', /\\bdabou\\b/], ['Sikensi', /sikensi/], ['Fresco', /fresco/], ['Sassandra', /sassandra/], ['San-Pédro', /san.?pedro/], ['Bouaké', /bouake/], ['Korhogo', /korhogo/], ['Abidjan', /abidjan|cocody|yopougon|yop\\b|abobo|marcory|koumassi|plateau|treichville|adjame|attecoube|port.?bouet|riviera|angre|bingerville|songon|anyama|faya|palmeraie|zone ?4|bietry|vridi|gonzague/]];\nconst villes = firstHit(t => new Set(CITIES.filter(([, re]) => re.test(t)).map(([v]) => v))) || new Set();\n\n// --- Lieux précis : vocabulaire tiré des annonces elles-mêmes (communes, zones, quartiers) + quelques alias.\nconst GENERIC = /^(autre|non precise|centre|cite|village|extension|residence|nord|sud|est|ouest)$/;\nconst places = new Map(); // nom normalisé -> niveau\nconst addPlace = (name, level) => { const k = n(name).trim(); if (k.length >= 4 && !GENERIC.test(k) && !/autre/.test(k)) { const prev = places.get(k); const rank = { commune: 1, zone: 2, quartier: 3 }; if (!prev || rank[level] > rank[prev]) places.set(k, level); } };\nfor (const b of listings) { if (b.commune) addPlace(b.commune, 'commune'); if (b.zone) addPlace(b.zone, 'zone'); if (b.quartier) addPlace(b.quartier, 'quartier'); }\nconst ALIAS = [['yop', 'yopougon'], ['2 plateaux', 'deux plateaux'], ['2plateaux', 'deux plateaux'], ['bingerville', 'bingerville'], ['port bouet', 'port-bouet'], ['zone 4', 'zone 4']];\nconst askedPlaces = firstHit(t => {\n  const hits = [];\n  for (const [k, level] of places) if (wordRe(k).test(t)) hits.push({ k, level });\n  for (const [a, k] of ALIAS) if (wordRe(a).test(t) && !hits.some(h => h.k === n(k))) hits.push({ k: n(k), level: places.get(n(k)) || 'zone' });\n  // on garde le nom le plus précis : « angre chateau » plutôt que « angre » seul\n  const kept = hits.filter(h => !hits.some(o => o !== h && o.k.length > h.k.length && o.k.includes(h.k)));\n  return kept.length ? new Set(kept.map(h => h.k + '|' + h.level)) : null;\n}) || new Set();\nconst askedList = [...askedPlaces].map(s => { const [k, level] = s.split('|'); return { k, level }; });\nconst bText = b => n([b.titre, b.repere, b.quartier, b.zone, b.commune].join(' '));\nconst placeLevelMatch = (b, p) => {\n  const fields = [b.commune, b.zone, b.quartier].filter(Boolean).map(n);\n  // commune, zone ou quartier de l'annonce = le lieu demandé, ou le contient (« Riviera Faya » pour « Riviera »)\n  if (fields.some(x => x === p.k || wordRe(p.k).test(x))) return true;\n  // la commune de l'annonce contredit le lieu demandé\n  const c = parentCommune(p);\n  if (c && b.commune && n(b.commune) !== c) return false;\n  // l'annonce a déjà une valeur précise et différente au niveau demandé\n  const val = p.level === 'commune' ? b.commune : p.level === 'zone' ? b.zone : b.quartier;\n  if (val) return false;\n  // sinon on regarde le titre et le repère\n  return wordRe(p.k).test(n([b.titre, b.repere].join(' ')));\n};\n// commune « parente » d'un lieu demandé (pour élargir prudemment : même commune)\nconst parentCommune = p => { if (p.level === 'commune') return p.k; const b = listings.find(x => n(p.level === 'zone' ? x.zone : x.quartier) === p.k); return b ? n(b.commune) : null; };\nconst parentZone = p => { if (p.level !== 'quartier') return null; const b = listings.find(x => n(x.quartier) === p.k); return b && b.zone ? n(b.zone) : null; };\n\n// Communes voisines (pour proposer des alternatives quand le lieu demandé n'a pas assez d'annonces)\nconst NEIGH = { 'bingerville': ['cocody'], 'cocody': ['bingerville', 'plateau', 'adjame', 'abobo'], 'yopougon': ['attecoube', 'songon'], 'songon': ['yopougon'], 'anyama': ['abobo'], 'abobo': ['anyama', 'cocody', 'adjame'], 'adjame': ['plateau', 'abobo', 'attecoube', 'cocody'], 'plateau': ['adjame', 'cocody', 'treichville', 'attecoube'], 'attecoube': ['adjame', 'yopougon', 'plateau'], 'treichville': ['marcory', 'plateau', 'koumassi'], 'marcory': ['treichville', 'koumassi'], 'koumassi': ['marcory', 'port-bouet', 'treichville'], 'port-bouet': ['koumassi', 'marcory'] };\nconst neighbourOf = b => { if (!askedList.length || !b.commune) return false; const bc = n(b.commune); return askedList.some(p => { const c = parentCommune(p); return c && (NEIGH[c] || []).includes(bc); }); };\n\n// --- Type de bien\nconst TYPES = [\n  ['Studio', /\\bstudios?\\b/],\n  ['Chambre', /\\bchambres? salon\\b|\\bentree couchee\\b|\\bchambre simple\\b/],\n  ['Appartement', /\\bap+art|\\b0?\\d\\s*pieces?\\b/],\n  ['Appartement meublé', /\\bap+art\\w* meubles?\\b/],\n  ['Villa', /\\bvillas?\\b|\\btownhouse|\\bimmeuble/],\n  ['Duplex', /\\bduplex|\\btriplex/],\n  ['Maison', /\\bmaisons?\\b|\\bbasse\\b/],\n  ['Terrain', /\\bterrains?\\b|\\blots?\\b|\\bparcelles?\\b/],\n  ['Bureau', /\\bbureaux?\\b/],\n  ['Magasin / local commercial', /\\bmagasins?\\b|\\bboutiques?\\b|\\blocal commercial\\b|\\blocaux commerciaux\\b|\\bespaces? commerciaux?\\b|\\bcommerce\\b/],\n  ['Entrepôt', /\\bentrepots?\\b|\\bhangars?\\b/],\n  ['Espace événementiel', /\\bevenement|\\bmariage|\\bceremonie|\\bsalle des fetes|\\bfete\\b/],\n  ['Espace plein air', /\\bplein air\\b|\\bjardin pour\\b/],\n  ['Résidence meublée / hôtel', /\\bhotel|\\bresidence meublee|\\bappart.?hotel/],\n  ['Salle de réunion / conférence', /\\breunion\\b|\\bconference\\b|\\bseminaire/],\n];\nconst types = firstHit(t => new Set(TYPES.filter(([, re]) => re.test(t)).map(([x]) => x))) || new Set();\nif (types.has('Villa') || types.has('Duplex')) { types.add('Villa'); types.add('Duplex'); }\nif (types.has('Appartement meublé')) { types.add('Appartement'); }\n\n// --- Location / vente\nconst txOf = t => {\n  if (/\\bachet|\\bachat\\b|\\bvendre\\b|\\ba vendre\\b|\\bvente\\b/.test(t)) return 'Vente';\n  if (/\\bnuits?\\b|\\bnuitee|\\bjournee\\b|\\bpar jour\\b|\\bweek.?end\\b|\\bun sejour\\b|\\bpour un sejour\\b|\\bvacances\\b|\\bcourte duree\\b|\\bquelques jours\\b/.test(t)) return 'Location courte durée';\n  if (/\\blou(er|e|ez)\\b|\\blocation\\b|\\bloyer\\b|\\bmensuel|\\bpar mois\\b/.test(t)) return 'Location longue durée';\n  return null;\n};\nlet tx = firstHit(txOf);\n// Meublé : seulement si le client le demande. Sinon on ne mélange jamais les meublés (souvent à la nuit) avec les locations classiques.\nconst meuble = firstHit(t => /\\bnon meubl|\\bvides?\\b/.test(t) ? 'Non' : (/\\bmeubl/.test(t) ? 'Oui' : null));\nconst wantsMeuble = meuble === 'Oui';\nif (wantsMeuble && types.has('Appartement')) types.add('Appartement meublé');\nconst isMeuble = b => b.meuble === 'Oui' || /meubl/i.test(b.type || '') || (/\\bmeubl/.test(n(b.titre)) && !/non meubl/.test(n(b.titre))) || b.type === 'Résidence meublée / hôtel';\nconst COURTE = b => /Journalier|Hebdomadaire/.test(b.periodicite || '') || /\\/\\s*(jour|nuit)|par (jour|nuit)|nuitee|demi.?journee|week.?end/.test(n(b.titre));\n\n// --- Budget : « 60000F », « 60 000 », « 60k », « 60 mille », « 1,5 million », « 13M », « entre 50 et 80 mille », « max 100 000 »\nconst money = t => {\n  const out = [];\n  const re = /(\\d{1,3}(?:[ .  ]\\d{3})+|\\d+(?:[.,]\\d+)?)\\s*(millions?|million|mil+e|k\\b|m\\b|f\\b|fcfa|cfa|francs?|frs?\\b)?/g;\n  let m;\n  while ((m = re.exec(t))) {\n    const raw = m[1]; const unit = (m[2] || '').trim();\n    const after = t.slice(re.lastIndex, re.lastIndex + 12);\n    if (/^\\s*(pieces?|chambres?|p\\b|ch\\b|m2|m²|metres?|personnes?|pers|nuits?|jours?|mois|ans?|etages?|studios?|villas?|apparts?|appartements?|biens?|maisons?|duplex|terrains?|lots?|sdb|salles?)/.test(after) && !unit) continue;\n    let v = Number(/[ .  ]\\d{3}/.test(raw) ? raw.replace(/[ .  ]/g, '') : raw.replace(',', '.'));\n    if (!Number.isFinite(v)) continue;\n    if (/^million/.test(unit) || unit === 'm') v *= 1e6; else if (/^mil+e$/.test(unit) || unit === 'k') v *= 1e3;\n    if (v >= 5000) out.push({ v, i: m.index });\n  }\n  return out;\n};\nconst budgetOf = t => {\n  const ms = money(t); if (!ms.length) return null;\n  const between = t.match(/entre\\s+(.+?)\\s+et\\s+(.+?)(?:\\s|$)/);\n  if (ms.length >= 2 && /entre|de .* a /.test(t)) { const a = Math.min(ms[0].v, ms[1].v), b = Math.max(ms[0].v, ms[1].v); return { min: a, max: b }; }\n  const v = ms[0].v;\n  const before = t.slice(Math.max(0, ms[0].i - 25), ms[0].i);\n  if (/(au moins|minimum|plus de|a partir de)\\s*$/.test(before)) return { min: v, max: null };\n  return { min: null, max: v };\n};\nconst budget = firstHit(budgetOf);\n// Sans précision : un budget de plusieurs millions = achat ; sinon un loyer au mois (pas la nuitée).\nif (!tx && budget && (budget.max || budget.min) >= 5e6 && !types.has('Espace événementiel')) tx = 'Vente';\nif (!tx && budget && !wantsMeuble && !types.has('Espace événementiel') && !types.has('Salle de réunion / conférence') && !types.has('Résidence meublée / hôtel')) tx = 'Location longue durée';\n\n// --- Pièces / chambres / nombre de biens demandés\nconst pieces = firstHit(t => { const m = t.match(/\\b0?(\\d)\\s*pieces?\\b/); return m ? +m[1] : null; });\nconst chambres = firstHit(t => { const m = t.match(/\\b0?(\\d)\\s*chambres?\\b(?! salon)/); return m ? +m[1] : null; });\nlet wanted = (() => {\n  const m = msg.match(/\\b(\\d{1,2})\\s+(?:\\w+\\s+)?(studi\\w*|vill\\w*|ap+art\\w*|biens?|maisons?|duplex|terrains?|chambres? salon|magasins?|bureaux?|annonces?|options?|propositions?|logements?|lots?|locaux|entrepots?|residences?)\\b/) || msg.match(/\\b(?:donne|montre|propose|trouve|envoie|cherche|veux|voudrais|faut)\\w*\\s+(?:moi\\s+|nous\\s+)?(\\d{1,2})\\s+(?![0-9])(?!pieces?|chambres?|mois|jours?|nuits?|ans?|m2)/);\n  if (m && +m[1] >= 1 && +m[1] <= 99) return Math.min(50, +m[1]);\n  if (/\\b(tous|toutes)\\b/.test(msg)) return 50;\n  if (/\\b(d.?autres|encore|suivant|suivantes|la suite)\\b/.test(msg)) return 12;\n  return 6;\n})();\n\n// « encore », « d'autres » : on ne repropose pas les annonces déjà montrées dans la conversation.\nconst more = /\\b(encore|d.?autres|autres?|suivant|suivantes|la suite)\\b/.test(msg);\nconst shown = new Set(more ? (String(g.transcript || '').match(/BIEN-\\d+(?:-\\d+)?/g) || []) : []);\n// --- Notation de chaque annonce\nconst priceOk = b => {\n  if (!budget) return 'ok';\n  if (b.prix == null) return 'inconnu';\n  if ((budget.max == null || b.prix <= budget.max) && (budget.min == null || b.prix >= budget.min)) return 'ok';\n  if (budget.max != null && b.prix <= budget.max * 1.15 && (budget.min == null || b.prix >= budget.min)) return 'proche';\n  return 'non';\n};\n// Le « Type de bien » du Sheet n'est pas toujours écrit comme dans le menu (« boutique », « local commercial », « Villa duplex »…) :\n// on le reconnaît avec les mêmes mots que la demande du client.\nconst typeOk = b => {\n  if (!types.size || types.has(b.type)) return true;\n  const t = ' ' + n(b.type) + ' ';\n  return TYPES.some(([x, re]) => types.has(x) && re.test(t));\n};\nconst txOk = b => {\n  if (!tx) return true;\n  if (tx === 'Location longue durée') return b.typeTx !== 'Vente' && b.typeTx !== 'Location courte durée' && !COURTE(b);\n  if (tx === 'Location courte durée') return b.typeTx === tx || COURTE(b);\n  return b.typeTx === tx || (!b.typeTx && b.transaction === 'Vente');\n};\nconst villeOk = b => !villes.size || villes.has(b.ville) || (!b.ville && !b.commune);\nconst placeScore = b => { // 3 = lieu exact, 2 = même zone, 1 = même commune, 0 = ailleurs\n  if (!askedList.length) return 3;\n  let best = 0;\n  for (const p of askedList) {\n    if (placeLevelMatch(b, p)) return 3;\n    const z = parentZone(p); if (z && n(b.zone) === z) best = Math.max(best, 2);\n    const c = parentCommune(p); if (c && n(b.commune) === c) best = Math.max(best, 1);\n  }\n  return best;\n};\n// 'ok' = conforme, 'inconnu' = non précisé dans l'annonce, 'non' = différent\nconst specOf = b => {\n  const t = n(b.titre + ' ' + (b.description || ''));\n  let st = 'ok';\n  const chk = (want, val, re) => {\n    if (want == null) return;\n    let v = val;\n    if (v == null) { const m = t.match(re); if (m) v = +m[1]; }\n    if (v == null) { if (st === 'ok') st = 'inconnu'; return; }\n    if (v !== want) st = 'non';\n  };\n  chk(pieces, b.pieces, /\\b(\\d)\\s*pieces?\\b/);\n  chk(chambres, b.chambres, /\\b(\\d)\\s*chambres?\\b/);\n  if (meuble === 'Oui' && !isMeuble(b)) st = 'non';\n  if (meuble !== 'Oui' && tx !== 'Location courte durée' && isMeuble(b) && !types.has('Résidence meublée / hôtel')) st = 'non';\n  return st;\n};\nconst scored = [];\nfor (const b of listings) {\n  if (shown.has(b.id)) continue;\n  if (!typeOk(b) || !txOk(b)) continue;\n  const ps = placeScore(b); const pr = priceOk(b); const sp = specOf(b);\n  if (!villeOk(b) && ps < 3) continue;\n  if (sp === 'non') continue;\n  let tier;\n  if (ps === 3 && pr === 'ok' && sp === 'ok') tier = 1;                 // correspond à tout\n  else if (ps === 3 && (pr === 'ok' || pr === 'inconnu')) tier = 2;     // tout, mais prix ou nombre de pièces à confirmer\n  else if (ps >= 1 && pr === 'ok') tier = 3;                            // même zone / commune, budget respecté\n  else if (ps === 3 && pr === 'proche') tier = 4;                       // budget dépassé de 15 % au plus\n  else if (ps >= 1 && pr !== 'non') tier = 5;\n  else if (ps === 0 && neighbourOf(b) && pr === 'ok' && sp === 'ok') tier = 6;                        // commune voisine, dans le budget\n  else if (ps === 3 && budget && budget.max != null && b.prix != null && b.prix <= budget.max * 1.5 && (budget.min == null || b.prix >= budget.min)) tier = 7; // même lieu, plus cher\n  else continue;\n  scored.push({ b, tier, ps });\n}\n// listings est déjà trié du plus récent au plus ancien : on garde cet ordre à l'intérieur de chaque niveau.\nscored.sort((x, y) => (x.tier - y.tier) || (y.ps - x.ps));\nlet pick = scored.map(s => s.b);\nlet exact = scored.filter(s => s.tier === 1).map(s => s.b.id);\nconst exactPrixAConfirmer = scored.filter(s => s.tier === 2).map(s => s.b.id);\n// Aucun critère compris ou rien trouvé : on revient aux plus récentes (filtre ville / type si possible).\nif (!pick.length) pick = listings.filter(b => villeOk(b) && typeOk(b)).concat(listings.filter(b => !(villeOk(b) && typeOk(b))));\nif (profilCommune && !askedList.length) pick = [...pick.filter(b => n(b.commune) === profilCommune), ...pick.filter(b => n(b.commune) !== profilCommune)];\n// --- Lien direct vers un bien (« … (BIEN-1234) ») : ce bien d'abord, puis quelques biens similaires.\nconst askedIds = [...new Set(String(g.message || '').toUpperCase().match(/BIEN-\\d{1,6}/g) || [])].slice(0, 5);\nlet idNote = '';\nconst reqLabel = {};\nif (askedIds.length) {\n  const byIdL = Object.fromEntries(listings.map(b => [String(b.id).toUpperCase(), b]));\n  const autres = Array.isArray(cat.autres) ? cat.autres : [];\n  const requested = [], notes = [];\n  for (const id of askedIds) {\n    const b = byIdL[id];\n    if (b) { requested.push(b); continue; }\n    const o = autres.find(x => x.id === id);\n    notes.push(o ? id + ' (« ' + o.titre + ' ») n\\'est plus disponible : statut « ' + o.statut + ' »' : id + ' est introuvable dans nos annonces');\n  }\n  const sameMeuble = (a, b) => isMeuble(a) === isMeuble(b);\n  const similarTo = ref => listings.filter(b => b.id !== ref.id && !requested.includes(b)\n    && n(b.type) === n(ref.type) && (!ref.commune || n(b.commune) === n(ref.commune)) && (b.typeTx || '') === (ref.typeTx || '') && sameMeuble(b, ref)\n    && (!ref.prix || !b.prix || (b.prix >= ref.prix * 0.7 && b.prix <= ref.prix * 1.3))).slice(0, 3);\n  let similar = [];\n  for (const r of requested) similar.push(...similarTo(r));\n  if (!requested.length && notes.length) {\n    // Bien loué ou introuvable : on propose des biens proches d'après son titre (critères déjà compris plus haut).\n    similar = pick.filter(b => !askedIds.includes(String(b.id).toUpperCase())).slice(0, 6);\n  }\n  similar = [...new Set(similar)];\n  requested.forEach(b => { reqLabel[b.id] = '★ BIEN DEMANDÉ'; });\n  similar.forEach(b => { if (!reqLabel[b.id]) reqLabel[b.id] = 'similaire au bien demandé'; });\n  pick = [...requested, ...similar, ...pick.filter(b => !requested.includes(b) && !similar.includes(b))];\n  exact = requested.map(b => b.id);\n  if (!/\\b(\\d{1,2})\\s+(studi|vill|ap+art|biens?|maisons?|terrains?)/.test(msg)) wanted = Math.max(1, requested.length + similar.length);\n  idNote = ' LIEN DIRECT : le client demande ' + askedIds.join(', ') + '. ' + (requested.length ? 'Présente d\\'abord le(s) bien(s) « ★ BIEN DEMANDÉ » avec ses détails (prix, conditions, contact si indiqué), puis les biens similaires. ' : '') + (notes.length ? notes.join(' ; ') + ' : dis-le clairement et propose les biens similaires. ' : '');\n}\npick = pick.slice(0, 120);\nconst tierOf = Object.fromEntries(scored.map(s => [s.b.id, s.tier]));\nconst LABEL = { 1: '★ CORRESPOND', 2: '★ correspond, prix ou détails à confirmer', 3: 'lieu voisin', 4: 'un peu au-dessus du budget', 5: 'approchant', 6: 'commune voisine, dans le budget', 7: 'même lieu mais plus cher que le budget' };\nconst cut = (s, k) => { s = String(s || ''); return s.length > k ? s.slice(0, k) + '…' : s; };\nconst lines = pick.map((b, k) => ['#' + (k + 1), b.id, reqLabel[b.id] || LABEL[tierOf[b.id]] || '', b.publie ? 'publié ' + b.publie : '', b.typeTx || b.transaction, b.type, b.standing, cut(b.titre, 90), [b.ville, b.commune, b.zone, b.quartier].filter((x, i, a) => x && a.indexOf(x) === i).join(' / ') || 'lieu non précisé', cut(b.repere, 50), b.prix != null ? b.prix + ' FCFA' : 'prix à confirmer', b.periodicite, cut(b.conditions, 50), [b.pieces != null ? b.pieces + ' p' : '', b.chambres != null ? b.chambres + ' ch' : '', b.sdb != null ? b.sdb + ' sdb' : '', b.capacite ? b.capacite + ' pers.' : ''].filter(Boolean).join(' '), b.meuble === 'Oui' ? 'meublé' : '', cut(b.equipements, 70), cut(b.description, 90)].filter(Boolean).join(' | '));\nconst fmt = v => Math.round(v).toLocaleString('fr-FR').replace(/ | /g, ' ');\nconst critParts = [\n  types.size ? 'type : ' + [...types].join('/') : '',\n  askedList.length ? 'lieu : ' + askedList.map(p => p.k.replace(/(^|[\\s-])\\S/g, c => c.toUpperCase())).join(', ') : (villes.size ? 'ville : ' + [...villes].join('/') : ''),\n  tx || '',\n  budget ? 'budget : ' + (budget.min != null ? 'à partir de ' + fmt(budget.min) + ' ' : '') + (budget.max != null ? \"jusqu'à \" + fmt(budget.max) : '') + ' FCFA' : '',\n  pieces != null ? pieces + ' pièces' : '', chambres != null ? chambres + ' chambres' : '', meuble === 'Oui' ? 'meublé' : (tx === 'Location courte durée' ? '' : 'non meublé'),\n].filter(Boolean);\nconst head = '(Recherche faite par le système dans les ' + listings.length + ' annonces disponibles. Critères compris : ' + (critParts.join(', ') || 'aucun') + '. Annonces qui respectent TOUS les critères (★ CORRESPOND) : ' + exact.length + (exactPrixAConfirmer.length ? ' ; qui les respectent mais avec prix ou détails à confirmer : ' + exactPrixAConfirmer.length : '') + '. Nombre de biens à proposer : ' + wanted + '. Les meublés ne sont proposés que si le client demande un meublé ou une location à la nuit / au séjour.' + idNote + ')\\n';\nreturn [{ json: { ...cat, catalog: lines.length ? head + lines.join('\\n') : (cat.catalog || '(aucun bien disponible pour le moment)'), preselection: pick.length, search: { exact, exactPrixAConfirmer: askedIds.length ? Object.keys(reqLabel).filter(id => reqLabel[id] !== '★ BIEN DEMANDÉ') : exactPrixAConfirmer, wanted, criteres: critParts, filled: [...new Set([...Object.keys(reqLabel), ...scored.filter(s => s.tier !== 4 && s.tier !== 5).map(s => s.b.id)])].slice(0, 60) } } }];\n",
+    "language": "javaScript",
+    "mode": "runOnceForAllItems"
+   }
+  }
+ ],
+ "nodeGroups": [
+  {
+   "id": "12b5ef43-bf5d-46ae-b140-752633ee3e6b",
+   "name": "Contrôle du message",
+   "nodeNames": [
+    "Guard And Prepare",
+    "Is Blocked"
+   ],
+   "description": "Vérifie le message et la session, limite le nombre de messages par jour."
+  },
+  {
+   "id": "643f6350-ba78-4629-b1b7-edfab1a10ea1",
+   "name": "Lecture des biens",
+   "nodeNames": [
+    "Read Listings Sheet",
+    "Read Phone Formulas",
+    "Recover Phones",
+    "Build Catalog",
+    "Shrink Catalog"
+   ],
+   "description": "Lit l'onglet Biens, récupère les numéros, garde les biens Disponibles et présélectionne ceux du type demandé."
+  },
+  {
+   "id": "affd6415-ae48-4aed-bb18-86fbac78ceac",
+   "name": "Réponse de l'IA",
+   "nodeNames": [
+    "My Key AI Agent",
+    "Gemini",
+    "Shape Reply",
+    "Respond Reply"
+   ],
+   "description": "Gemini choisit les biens et rédige la réponse, renvoyée à l'appli avec les fiches."
+  }
+ ],
+ "activeVersion": {
+  "sameAsDraft": true
+ },
+ "meta": {
+  "aiBuilderAssisted": true,
+  "builderVariant": "mcp"
+ }
+}

@@ -1,0 +1,113 @@
+{
+ "tool": "update_workflow",
+ "input": {
+  "workflowId": "iUXATrfSv4ckMzan",
+  "versionName": "Ajout du fichier de biens DÉMO",
+  "versionDescription": "Lit aussi le fichier « My Key AI – Biens DÉMO » (14 biens fictifs pour tester). Supprimer ce fichier suffit à retirer les biens DÉMO.",
+  "operations": [
+   {
+    "type": "addNode",
+    "node": {
+     "name": "Read Demo Sheet",
+     "type": "n8n-nodes-base.googleSheets",
+     "typeVersion": 4.7,
+     "position": [
+      770,
+      420
+     ],
+     "parameters": {
+      "resource": "sheet",
+      "operation": "read",
+      "documentId": {
+       "__rl": true,
+       "mode": "id",
+       "value": "1x_-Ww5QfMueqBfyEX4JmXcf52CarGiRLYVqzqsAibjE"
+      },
+      "sheetName": {
+       "__rl": true,
+       "mode": "id",
+       "value": "0"
+      },
+      "options": {}
+     },
+     "credentials": {
+      "googleSheetsOAuth2Api": {
+       "id": "AsRFEvXwvDLYCmnA",
+       "name": "Google Sheets account"
+      }
+     }
+    }
+   },
+   {
+    "type": "setNodeSettings",
+    "nodeName": "Read Demo Sheet",
+    "settings": {
+     "executeOnce": true,
+     "alwaysOutputData": true,
+     "onError": "continueRegularOutput"
+    }
+   },
+   {
+    "type": "removeConnection",
+    "source": "Read Listings Sheet",
+    "target": "Build Catalog"
+   },
+   {
+    "type": "addConnection",
+    "source": "Read Listings Sheet",
+    "target": "Read Demo Sheet"
+   },
+   {
+    "type": "addConnection",
+    "source": "Read Demo Sheet",
+    "target": "Build Catalog"
+   },
+   {
+    "type": "setNodePosition",
+    "nodeName": "Build Catalog",
+    "position": [
+     990,
+     300
+    ]
+   },
+   {
+    "type": "setNodePosition",
+    "nodeName": "My Key AI Agent",
+    "position": [
+     1210,
+     300
+    ]
+   },
+   {
+    "type": "setNodePosition",
+    "nodeName": "Gemini",
+    "position": [
+     1210,
+     520
+    ]
+   },
+   {
+    "type": "setNodePosition",
+    "nodeName": "Shape Reply",
+    "position": [
+     1430,
+     300
+    ]
+   },
+   {
+    "type": "setNodePosition",
+    "nodeName": "Respond Reply",
+    "position": [
+     1650,
+     300
+    ]
+   },
+   {
+    "type": "setNodeParameter",
+    "nodeName": "Build Catalog",
+    "path": "/jsCode",
+    "value": "const mainRows = $('Read Listings Sheet').all().map(i => i.json || {});\nconst demoRows = $input.all().map(i => i.json || {}).filter(r => !r.error).map(r => ({ ...r, __demo: true }));\nconst sheetError = mainRows.some(r => r.error);\nconst rows = [...mainRows.filter(r => !r.error), ...demoRows];\nconst num = v => { const n = Number(String(v ?? '').replace(/[^0-9.,]/g, '').replace(',', '.')); return Number.isFinite(n) && String(v ?? '').trim() !== '' ? n : null; };\nconst s = v => String(v ?? '').trim();\nconst all = [];\nconst seen = new Set();\nfor (const r of rows) {\n  const titre = s(r['Titre / résumé']);\n  if (!titre || /^exemple/i.test(titre)) continue;\n  if (s(r['Disponibilité']) !== 'Disponible') continue;\n  const loc = s(r['Localisation (choisir)']);\n  const parts = loc.split(/\\s+[–-]\\s+/);\n  const quartier = parts.length >= 3 ? parts[2] : (parts.length === 2 ? parts[1] : '');\n  let id = s(r['ID']) || ((r.__demo ? 'DEMO-L' : 'L') + (r.row_number || all.length + 1));\n  if (seen.has(id)) id = id + '-' + (all.length + 1);\n  seen.add(id);\n  all.push({\n    id, demo: !!r.__demo,\n    transaction: s(r['Transaction']), type: s(r['Type de bien']), titre,\n    commune: s(r['Commune']) || parts[0] || '', zone: s(r['Zone']), quartier, repere: s(r['Repère / adresse']),\n    prix: num(r['Prix']), periodicite: s(r['Périodicité']), conditions: s(r['Conditions (caution, avance…)']),\n    surface: num(r['Surface (m²)']), pieces: num(r['Pièces']), chambres: num(r['Chambres']), sdb: num(r['Salles de bain']),\n    meuble: s(r['Meublé']), equipements: s(r['Équipements']), description: s(r['Description']).slice(0, 300),\n    publie: s(r['Date et heure de publication']),\n    contact: { nom: s(r['Publié par (nom)']), typeAnnonceur: s(r[\"Type d'annonceur\"]), telephone: s(r['Téléphone']), whatsapp: s(r['WhatsApp']), email: s(r['Email']) },\n    plateforme: s(r['Plateforme']), url: s(r['URL de la publication']), image: s(r['Image principale (URL)']), autresImages: s(r['Autres images (URL)'])\n  });\n}\nconst catalog = all.slice(-400).map(b => [b.id, b.transaction, b.type, b.titre, [b.commune, b.zone, b.quartier].filter(Boolean).join(' / '), b.repere, b.prix != null ? b.prix + ' FCFA' : 'prix sur demande', b.periodicite, b.conditions, b.surface ? b.surface + ' m2' : '', b.pieces != null ? b.pieces + ' pièces' : '', b.chambres != null ? b.chambres + ' ch' : '', b.sdb != null ? b.sdb + ' sdb' : '', b.meuble ? 'meublé: ' + b.meuble : '', b.equipements, b.description, b.publie ? 'publié ' + b.publie : ''].filter(Boolean).join(' | ')).join('\\n');\nconst empty = sheetError && !all.length ? '(la base des biens est momentanément indisponible : dites au client de réessayer dans quelques minutes, sans dire qu\\'il n\\'y a aucun bien)' : '(aucun bien disponible pour le moment)';\nreturn [{ json: { count: all.length, sheetError, catalog: catalog || empty, listings: all } }];"
+   }
+  ]
+ }
+}

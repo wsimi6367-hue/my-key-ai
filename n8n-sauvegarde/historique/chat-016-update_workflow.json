@@ -1,0 +1,102 @@
+{
+ "tool": "update_workflow",
+ "input": {
+  "workflowId": "iUXATrfSv4ckMzan",
+  "versionName": "Numéros récupérés même si la case est en #ERROR!",
+  "versionDescription": "Lit aussi les colonnes Téléphone/WhatsApp (W:X) en mode formule : si une case affiche #ERROR! parce qu'un numéro a été tapé avec « + », le vrai numéro est récupéré pour les fiches.",
+  "operations": [
+   {
+    "type": "addNode",
+    "node": {
+     "name": "Read Phone Formulas",
+     "type": "n8n-nodes-base.httpRequest",
+     "typeVersion": 4.2,
+     "position": [
+      770,
+      420
+     ],
+     "parameters": {
+      "method": "GET",
+      "url": "https://sheets.googleapis.com/v4/spreadsheets/10gUFQ44l1SUuitSkhM0uYSMCtsmrJbXk7lHITNVbqAY/values/Biens!W1:X3000?valueRenderOption=FORMULA",
+      "authentication": "predefinedCredentialType",
+      "nodeCredentialType": "googleSheetsOAuth2Api",
+      "options": {
+       "timeout": 20000
+      }
+     },
+     "credentials": {
+      "googleSheetsOAuth2Api": {
+       "id": "AsRFEvXwvDLYCmnA",
+       "name": "Google Sheets account"
+      }
+     }
+    }
+   },
+   {
+    "type": "setNodeSettings",
+    "nodeName": "Read Phone Formulas",
+    "settings": {
+     "executeOnce": true,
+     "alwaysOutputData": true,
+     "onError": "continueRegularOutput"
+    }
+   },
+   {
+    "type": "addNode",
+    "node": {
+     "name": "Recover Phones",
+     "type": "n8n-nodes-base.code",
+     "typeVersion": 2,
+     "position": [
+      880,
+      300
+     ],
+     "parameters": {
+      "mode": "runOnceForAllItems",
+      "language": "javaScript",
+      "jsCode": "const res = $('Read Listings Sheet').first().json || {};\nconst ph = (($input.first().json || {}).values) || [];\nif (!Array.isArray(res.values)) return [{ json: res }];\nconst norm = h => String(h ?? '').trim();\nconst values = res.values.map(r => Array.isArray(r) ? r.slice() : r);\nconst hi = values.findIndex(r => Array.isArray(r) && r.some(c => norm(c) === 'Titre / résumé'));\nif (hi >= 0) {\n  const h = values[hi].map(norm);\n  [h.indexOf('Téléphone'), h.indexOf('WhatsApp')].forEach((j, k) => {\n    if (j !== 22 + k) return;\n    values.forEach((r, i) => {\n      if (!Array.isArray(r)) return;\n      const v = norm(r[j]);\n      const f = norm(ph[i] && ph[i][k]).replace(/^=/, '');\n      if (/^#/.test(v) && /\\d{8}/.test(f.replace(/\\D/g, ''))) r[j] = f;\n    });\n  });\n}\nreturn [{ json: { ...res, values } }];"
+     }
+    }
+   },
+   {
+    "type": "removeConnection",
+    "source": "Read Listings Sheet",
+    "target": "Build Catalog"
+   },
+   {
+    "type": "addConnection",
+    "source": "Read Listings Sheet",
+    "target": "Read Phone Formulas"
+   },
+   {
+    "type": "addConnection",
+    "source": "Read Phone Formulas",
+    "target": "Recover Phones"
+   },
+   {
+    "type": "addConnection",
+    "source": "Recover Phones",
+    "target": "Build Catalog"
+   },
+   {
+    "type": "setNodePosition",
+    "nodeName": "Build Catalog",
+    "position": [
+     1100,
+     300
+    ]
+   },
+   {
+    "type": "updateNodeGroup",
+    "groupName": "Lecture des biens",
+    "nodeNames": [
+     "Read Listings Sheet",
+     "Read Phone Formulas",
+     "Recover Phones",
+     "Build Catalog"
+    ],
+    "description": "Lit l'onglet Biens (en brut), récupère les numéros cachés derrière #ERROR!, garde les biens Disponibles."
+   }
+  ]
+ }
+}

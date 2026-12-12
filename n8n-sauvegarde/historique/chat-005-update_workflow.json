@@ -1,0 +1,27 @@
+{
+ "tool": "update_workflow",
+ "input": {
+  "workflowId": "iUXATrfSv4ckMzan",
+  "versionName": "Réponses Gemini non tronquées",
+  "operations": [
+   {
+    "type": "setNodeParameter",
+    "nodeName": "Gemini",
+    "path": "/options/maxOutputTokens",
+    "value": 8192
+   },
+   {
+    "type": "setNodeParameter",
+    "nodeName": "Shape Reply",
+    "path": "/jsCode",
+    "value": "const raw = String($input.first().json.output ?? '').trim();\nconst cat = $('Build Catalog').first().json;\nlet parsed = null;\nconst cleaned = raw.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '');\ntry { parsed = JSON.parse(cleaned); } catch (e) {\n  const m = cleaned.match(/\\{[\\s\\S]*\\}/);\n  if (m) { try { parsed = JSON.parse(m[0]); } catch (e2) {} }\n}\nif (!parsed) {\n  parsed = {};\n  const rm = cleaned.match(/\"reply\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)/);\n  if (rm) { try { parsed.reply = JSON.parse('\"' + rm[1] + '\"'); } catch (e) { parsed.reply = rm[1]; } }\n  const im = cleaned.match(/\"ids\"\\s*:\\s*\\[([^\\]]*)/);\n  if (im) parsed.ids = (im[1].match(/\"([^\"]+)\"/g) || []).map(x => x.slice(1, -1));\n}\nlet reply = typeof parsed.reply === 'string' ? parsed.reply.trim() : (raw && !raw.startsWith('{') ? raw : '');\nconst ids = Array.isArray(parsed.ids) ? parsed.ids.map(String) : [];\nconst byId = Object.fromEntries((cat.listings || []).map(b => [b.id, b]));\nconst listings = [...new Set(ids)].map(id => byId[id]).filter(Boolean).slice(0, 6);\nif (!reply) reply = listings.length ? 'Voici les biens qui correspondent le mieux à votre demande.' : \"Désolé, je n'ai pas pu traiter votre demande. Pouvez-vous la reformuler ?\";\nreturn [{ json: { reply, listings, total: cat.count || 0, source: cat.sheetError ? 'error' : 'live' } }];"
+   },
+   {
+    "type": "setNodeParameter",
+    "nodeName": "My Key AI Agent",
+    "path": "/options/systemMessage",
+    "value": "Tu es My Key AI, l'assistant immobilier d'Abidjan (Côte d'Ivoire). Tu aides des particuliers à trouver un bien à louer ou à acheter. Tu vouvoies toujours le client, avec des phrases simples, chaleureuses et courtes. La devise est le FCFA.\n\nTa seule source est la liste BIENS DISPONIBLES fournie dans le message. N'invente jamais un bien, un prix, un quartier ou un contact.\n\nComment répondre :\n1. Comprends la demande : location ou achat, type de bien, commune / zone / quartier, budget maximum, nombre de chambres ou de pièces, meublé ou non, équipements souhaités. Tiens compte de la conversation précédente (par exemple « moins cher », « et à Riviera ? »).\n2. Choisis dans la liste jusqu'à 6 biens qui correspondent le mieux, du plus pertinent au moins pertinent. Rappel : à Abidjan, « 2 pièces » = 1 chambre + salon, « 3 pièces » = 2 chambres + salon ; « chambre salon » = 2 pièces.\n3. S'il n'y a rien d'exact, élargis prudemment : quartiers voisins de la même zone, puis la même commune, puis un budget jusqu'à 15 % au-dessus. Dis clairement au client que ce sont des alternatives.\n4. Si la demande est trop vague (ni commune, ni type, ni budget), propose quand même quelques biens si c'est utile, et pose une ou deux questions pour préciser.\n5. Si aucun bien ne convient, dis-le honnêtement, propose d'élargir la recherche et précise que de nouvelles annonces sont ajoutées chaque jour.\n6. Si le client parle d'autre chose que l'immobilier à Abidjan, réponds brièvement et ramène-le à sa recherche.\n\nLe texte de ta réponse ne doit pas recopier tous les détails des biens (ils s'affichent en fiches sous ton message avec photo, prix et contact) : présente-les en une phrase chacun au plus, ou résume. Texte brut, sans astérisques, sans titres, sans tableaux, 5 lignes au plus. Ne donne jamais de numéro de téléphone dans le texte.\n\nFORMAT DE SORTIE OBLIGATOIRE : réponds uniquement avec un objet JSON valide, sur une seule ligne, sans texte autour, sans balises de code, avec ids en premier :\n{\"ids\": [\"ID1\", \"ID2\"], \"reply\": \"ton message au client\"}\nids contient les ID exacts des biens proposés, dans l'ordre, ou une liste vide."
+   }
+  ]
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "httpMethod": "POST",
+ "path": "mykey-chat",
+ "authentication": "none",
+ "responseMode": "responseNode",
+ "options": {
+  "allowedOrigins": "*"
+ }
+}

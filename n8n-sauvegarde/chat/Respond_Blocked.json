@@ -1,0 +1,5 @@
+{
+ "respondWith": "json",
+ "responseBody": "={{ JSON.stringify({ reply: $json.reply, listings: [] }) }}",
+ "options": {}
+}

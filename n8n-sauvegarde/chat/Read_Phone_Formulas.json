@@ -1,0 +1,9 @@
+{
+ "authentication": "predefinedCredentialType",
+ "method": "GET",
+ "nodeCredentialType": "googleSheetsOAuth2Api",
+ "options": {
+  "timeout": 20000
+ },
+ "url": "https://sheets.googleapis.com/v4/spreadsheets/10gUFQ44l1SUuitSkhM0uYSMCtsmrJbXk7lHITNVbqAY/values/Biens!W1:X10000?valueRenderOption=FORMULA"
+}

@@ -1,0 +1,21 @@
+{
+ "tool": "update_workflow",
+ "input": {
+  "workflowId": "iUXATrfSv4ckMzan",
+  "versionName": "Lecture jusqu'à 10000 lignes",
+  "operations": [
+   {
+    "type": "setNodeParameter",
+    "nodeName": "Read Listings Sheet",
+    "path": "/url",
+    "value": "https://sheets.googleapis.com/v4/spreadsheets/10gUFQ44l1SUuitSkhM0uYSMCtsmrJbXk7lHITNVbqAY/values/Biens!A1:AN10000?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING"
+   },
+   {
+    "type": "setNodeParameter",
+    "nodeName": "Read Phone Formulas",
+    "path": "/url",
+    "value": "https://sheets.googleapis.com/v4/spreadsheets/10gUFQ44l1SUuitSkhM0uYSMCtsmrJbXk7lHITNVbqAY/values/Biens!W1:X10000?valueRenderOption=FORMULA"
+   }
+  ]
+ }
+}

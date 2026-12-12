@@ -1,0 +1,21 @@
+{
+ "tool": "update_workflow",
+ "input": {
+  "workflowId": "be49AiKIh0Kx0Mbn",
+  "versionName": "IndexNow : premier envoi complet à refaire",
+  "operations": [
+   {
+    "type": "setNodeParameter",
+    "nodeName": "IndexNow List",
+    "path": "/jsCode",
+    "value": "// IndexNow : prévient Bing (qui sert à ChatGPT et Copilot), Yandex, Seznam… des fiches nouvelles ou retirées.\n// Changer HOST quand le vrai nom de domaine sera relié au projet Cloudflare « my-key ».\nconst HOST = 'my-key-7s8.pages.dev';\nconst KEY = '64f37f38ebd1828c4b61dd14aeca126b';\nconst base = 'https://' + HOST;\nconst data = $('Build Public Data').first().json.data;\nconst ids = data.biens.map(b => b.id);\nconst st = $getWorkflowStaticData('global');\n// La liste n'est mémorisée qu'après acceptation par IndexNow (nœud « Confirm IndexNow », qui met aussi st.v = 2) : en cas de refus, tout est renvoyé la fois suivante.\nconst first = st.v !== 2 || !Array.isArray(st.indexed) || st.host !== HOST;\nconst prev = new Set(first ? [] : st.indexed);\nconst now = new Set(ids);\nconst nouveaux = ids.filter(i => !prev.has(i));\nconst retires = first ? [] : st.indexed.filter(i => !now.has(i));\nlet urls;\nif (first) {\n  const pages = ['/', '/nouveautes', '/marche', '/recherche', '/biens', '/a-propos', '/llms.txt'];\n  urls = [...pages.map(p => base + p), ...ids.map(i => base + '/biens/' + i)];\n} else {\n  if (!nouveaux.length && !retires.length) return [];\n  urls = [base + '/', base + '/nouveautes', base + '/marche', ...[...nouveaux, ...retires].map(i => base + '/biens/' + i)];\n}\nst.pending = ids; st.pendingHost = HOST;\nreturn [{ json: { host: HOST, key: KEY, keyLocation: base + '/' + KEY + '.txt', urlList: urls.slice(0, 10000), _nouveaux: nouveaux.length, _retires: retires.length } }];"
+   },
+   {
+    "type": "setNodeParameter",
+    "nodeName": "Confirm IndexNow",
+    "path": "/jsCode",
+    "value": "// 200 ou 202 = accepté : on mémorise la liste envoyée. Sinon (vérification en cours, panne), tout sera renvoyé la prochaine fois.\nconst r = $input.first().json || {};\nconst st = $getWorkflowStaticData('global');\nconst ok = r.statusCode === 200 || r.statusCode === 202;\nif (ok && Array.isArray(st.pending)) { st.indexed = st.pending; st.host = st.pendingHost; st.v = 2; }\nreturn [{ json: { accepte: ok, statut: r.statusCode || null, message: (r.body && (r.body.message || r.body.errorCode)) || '' } }];"
+   }
+  ]
+ }
+}
