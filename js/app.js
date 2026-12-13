@@ -236,33 +236,49 @@ function addMsg(html, who) {
 /* ---------- Carrousel de biens dans le chat ----------
    Construit à partir des fiches déjà renvoyées par le chat (data.listings : image, titre, prix, lien, contact).
    Rien n'est demandé à l'IA ni à Facebook : une image absente laisse une vignette grise. */
+const PLATFORM_ICON = {
+  facebook: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="currentColor"/><path d="M13.4 19.5v-6h2l.3-2.4h-2.3V9.6c0-.7.2-1.2 1.2-1.2h1.2V6.3c-.2 0-1-.1-1.8-.1-1.8 0-3 1.1-3 3.1v1.8H9v2.4h2v6z" fill="var(--post-bg)"/></svg>',
+  instagram: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.3" cy="6.7" r="1.2" fill="currentColor"/></svg>',
+  tiktok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h3c.3 2 1.6 3.4 3.5 3.6v3c-1.3 0-2.5-.4-3.5-1v6.2A5.3 5.3 0 1 1 11.7 9.5v3.1a2.3 2.3 0 1 0 2.3 2.3z" fill="currentColor"/></svg>',
+  web: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c2.5 2.6 2.5 15.4 0 18M12 3c-2.5 2.6-2.5 15.4 0 18" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+};
+const WA_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.3-.5 0-1 .3-3.3-.7-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.1.1.3 0 .5l-.3.5-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.3z" fill="currentColor"/></svg>';
+function platformOf(b, url) {
+  const p = `${b.plateforme || ""} ${domainOf(url)}`.toLowerCase();
+  if (/facebook|fb\.|marketplace/.test(p)) return { key: "facebook", label: "Facebook" };
+  if (/instagram/.test(p)) return { key: "instagram", label: "Instagram" };
+  if (/tiktok/.test(p)) return { key: "tiktok", label: "TikTok" };
+  return { key: "web", label: b.plateforme && !/^autre$/i.test(b.plateforme) ? b.plateforme : (domainOf(url) || "Annonce") };
+}
+function initials(name) {
+  const w = String(name || "").replace(/[^\p{L}\p{N} ]/gu, " ").trim().split(/\s+/).filter(Boolean);
+  return ((w[0]?.[0] || "") + (w[1]?.[0] || "")).toUpperCase() || "MK";
+}
 function postCard(b) {
   const c = b.contact || {};
   const phone = c.whatsapp || c.telephone || "";
   const digits = phone.replace(/\D/g, "");
   const img = safeUrl(b.image);
   const url = safeUrl(b.url);
-  const isSale = b.transaction === "Vente";
   const loc = [b.quartier && b.quartier !== "Autre / non précisé" ? b.quartier : null, b.zone && b.zone !== b.commune ? b.zone : null, b.commune].filter(Boolean).join(", ");
-  const author = c.nom || b.plateforme || "Annonce";
+  const author = c.nom || "Annonceur";
+  const pf = platformOf(b, url);
   const waText = encodeURIComponent(`Bonjour, je vous contacte via My Key AI au sujet de votre annonce : ${b.titre}`);
   return `
   <article class="post${url ? " linked" : ""}"${url ? ` data-url="${esc(url)}" role="link" tabindex="0" aria-label="${esc(b.titre)} : ouvrir l'annonce"` : ""}>
+    <header class="who">
+      <span class="avatar" aria-hidden="true">${esc(initials(author))}</span>
+      <span class="names"><b>${esc(author)}</b><small class="pf pf-${pf.key}">${PLATFORM_ICON[pf.key]}${esc(pf.label)}</small></span>
+    </header>
+    <p class="text">${esc(b.titre)}</p>
     <div class="ph">
-      <div class="ph-fallback"><span class="dom">${esc(domainOf(url) || author)}</span><span class="t">${esc(b.titre)}</span></div>
+      <div class="ph-fallback"><span class="dom">${esc(domainOf(url) || pf.label)}</span><span class="t">${esc(b.titre)}</span></div>
       ${img ? `<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}
-      <span class="tag ${isSale ? "sale" : "rent"}">${isSale ? "À vendre" : "À louer"}${b.type ? ` · ${esc(b.type)}` : ""}</span>
     </div>
-    <div class="body">
-      <div class="author">${esc(author)}</div>
-      <h3>${esc(b.titre)}</h3>
-      <div class="price">${esc(fmtPrice(b))}</div>
-      ${loc ? `<div class="loc">${esc(loc)}</div>` : ""}
-      <div class="acts">
-        ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">Voir l'annonce</a>` : `<span class="off">Annonce non liée</span>`}
-        ${b.demo || !digits ? `<span class="off">Pas de numéro</span>` : `<a class="wa" href="https://wa.me/${digits}?text=${waText}" target="_blank" rel="noopener">WhatsApp</a>`}
-      </div>
-    </div>
+    <footer class="meta">
+      <span class="mp"><b>${esc(fmtPrice(b))}</b>${loc ? `<small>${esc(loc)}</small>` : ""}</span>
+      ${!b.demo && digits ? `<a class="wa" href="https://wa.me/${digits}?text=${waText}" target="_blank" rel="noopener" aria-label="Contacter l'annonceur sur WhatsApp">${WA_ICON}</a>` : ""}
+    </footer>
   </article>`;
 }
 function addCards(listings, root = $("#chat")) {
