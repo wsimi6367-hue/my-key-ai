@@ -102,7 +102,7 @@ function gardienPasse_(dry) {
     // 2) l'ancien bien est remis à sa place, seulement si la ligne n'a pas changé entre-temps
     restore.forEach(x => {
       const r = main.getRange(x.row, 1, 1, 6).getDisplayValues()[0];
-      if (s(r[0]) === x.expectId && s(r[5]) === x.expectTitle) { main.getRange(x.row, 1, 1, NC).setValues([x.values]); restored.push(x.row); }
+      if (s(r[0]) === x.expectId && s(r[5]) === x.expectTitle) { try { main.getRange(x.row, 1, 1, NC).setValues([x.values]); restored.push(x.row); } catch (e) { skipped.push(x.row + ' (' + e.message + ')'); } }
       else skipped.push(x.row);
     });
     SpreadsheetApp.flush();
