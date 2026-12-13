@@ -20,8 +20,8 @@ Langue de l'interface et des réponses : français. Devise : FCFA (XOF).
 - **n8n ARRÊTÉ depuis le 01/12/2026** (fin de l'essai gratuit ; « No instance here » le 12/12). Décision du propriétaire (12/12) : le chat tourne
   dans Google Apps Script (EN LIGNE depuis le 13/12/2026, version 2 du déploiement, même adresse `CONFIG.relayUrl`, testé dans l'appli ; manifeste `relais/appsscript.json`) (`relais/Code.gs`, même code que le workflow n8n, Gemini appelé directement, clé `GEMINI_API_KEY` dans les propriétés du script) ;
   **revenir sur n8n plus tard s'il y a beaucoup d'utilisateurs** (propriété `MODE` = `n8n` dans le projet Apps Script). Sauvegarde complète des six
-  workflows dans `n8n-sauvegarde/` (jetons retirés). Gardien, veille, corrections, ajout de biens et publication du site My Key sont à l'arrêt tant que
-  n8n est arrêté (à porter en Apps Script si besoin). Description ci-dessous = fonctionnement d'origine, toujours valable pour le code du chat.
+  workflows dans `n8n-sauvegarde/` (jetons retirés). Gardien porté en Apps Script le 13/12/2026 (`relais/Gardien.gs`, même projet, même logique que n8n, déclencheur toutes les heures via `installerGardien()`, essai à blanc `essaiGardien()`).
+  Veille (tâche Claude en pause depuis le 13/12), corrections, ajout de biens et publication du site My Key sont à l'arrêt tant que n8n est arrêté (publication : portage prévu). Description ci-dessous = fonctionnement d'origine, toujours valable pour le code du chat.
 - Le chat et la recherche passent par le workflow n8n **« My Key AI – Chat »** (id `iUXATrfSv4ckMzan`),
   webhook `POST https://appn8ncloud81.app.n8n.cloud/webhook/mykey-chat`.
   - Entrée : `{ sessionId, message, history: [{ role: "user"|"assistant", content }] }`.
