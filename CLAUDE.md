@@ -18,7 +18,7 @@ Langue de l'interface et des réponses : français. Devise : FCFA (XOF).
   chaque push sur `main` est publié sur les deux, sans étape de build. Le vrai nom de domaine sera relié à ce projet Cloudflare.
 - 3 écrans, routés par le hash : `#assistant` (chat), `#recherche` (formulaire), `#vocal` (Web Speech API, fr-FR).
 - **n8n ARRÊTÉ depuis le 01/12/2026** (fin de l'essai gratuit ; « No instance here » le 12/12). Décision du propriétaire (12/12) : le chat tourne
-  dans Google Apps Script (`relais/Code.gs`, même code que le workflow n8n, Gemini appelé directement, clé `GEMINI_API_KEY` dans les propriétés du script) ;
+  dans Google Apps Script (EN LIGNE depuis le 13/12/2026, version 2 du déploiement, même adresse `CONFIG.relayUrl`, testé dans l'appli ; manifeste `relais/appsscript.json`) (`relais/Code.gs`, même code que le workflow n8n, Gemini appelé directement, clé `GEMINI_API_KEY` dans les propriétés du script) ;
   **revenir sur n8n plus tard s'il y a beaucoup d'utilisateurs** (propriété `MODE` = `n8n` dans le projet Apps Script). Sauvegarde complète des six
   workflows dans `n8n-sauvegarde/` (jetons retirés). Gardien, veille, corrections, ajout de biens et publication du site My Key sont à l'arrêt tant que
   n8n est arrêté (à porter en Apps Script si besoin). Description ci-dessous = fonctionnement d'origine, toujours valable pour le code du chat.
