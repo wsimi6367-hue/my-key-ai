@@ -233,19 +233,72 @@ function addMsg(html, who) {
   scrollChat();
   return el;
 }
+/* ---------- Carrousel de biens dans le chat ----------
+   Construit à partir des fiches déjà renvoyées par le chat (data.listings : image, titre, prix, lien, contact).
+   Rien n'est demandé à l'IA ni à Facebook : une image absente laisse une vignette grise. */
+function postCard(b) {
+  const c = b.contact || {};
+  const phone = c.whatsapp || c.telephone || "";
+  const digits = phone.replace(/\D/g, "");
+  const img = safeUrl(b.image);
+  const url = safeUrl(b.url);
+  const isSale = b.transaction === "Vente";
+  const loc = [b.quartier && b.quartier !== "Autre / non précisé" ? b.quartier : null, b.zone && b.zone !== b.commune ? b.zone : null, b.commune].filter(Boolean).join(", ");
+  const author = c.nom || b.plateforme || "Annonce";
+  const waText = encodeURIComponent(`Bonjour, je vous contacte via My Key AI au sujet de votre annonce : ${b.titre}`);
+  return `
+  <article class="post${url ? " linked" : ""}"${url ? ` data-url="${esc(url)}" role="link" tabindex="0" aria-label="${esc(b.titre)} : ouvrir l'annonce"` : ""}>
+    <div class="ph">
+      ${TYPE_ICON[b.type] || TYPE_ICON.default}
+      ${img ? `<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
+      <span class="tag ${isSale ? "sale" : "rent"}">${isSale ? "À vendre" : "À louer"}${b.type ? ` · ${esc(b.type)}` : ""}</span>
+    </div>
+    <div class="body">
+      <div class="author">${esc(author)}</div>
+      <h3>${esc(b.titre)}</h3>
+      <div class="price">${esc(fmtPrice(b))}</div>
+      ${loc ? `<div class="loc">${esc(loc)}</div>` : ""}
+      <div class="acts">
+        ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">Voir l'annonce</a>` : `<span class="off">Annonce non liée</span>`}
+        ${b.demo || !digits ? `<span class="off">Pas de numéro</span>` : `<a class="wa" href="https://wa.me/${digits}?text=${waText}" target="_blank" rel="noopener">WhatsApp</a>`}
+      </div>
+    </div>
+  </article>`;
+}
 function addCards(listings, root = $("#chat")) {
   const wrap = document.createElement("div");
-  wrap.className = "results";
-  wrap.innerHTML = listings.map(listingCard).join("");
+  wrap.className = "carousel";
+  wrap.innerHTML = `<div class="track">${listings.map(postCard).join("")}</div>
+    <button class="nav prev" type="button" aria-label="Biens précédents" hidden>‹</button>
+    <button class="nav next" type="button" aria-label="Biens suivants" hidden>›</button>`;
+  const track = wrap.querySelector(".track");
+  const prev = wrap.querySelector(".prev"), next = wrap.querySelector(".next");
+  const update = () => {
+    prev.hidden = track.scrollLeft < 8;
+    next.hidden = track.scrollLeft + track.clientWidth >= track.scrollWidth - 8;
+  };
+  const step = () => (track.querySelector(".post")?.offsetWidth || 260) + 12;
+  prev.addEventListener("click", () => track.scrollBy({ left: -step(), behavior: "smooth" }));
+  next.addEventListener("click", () => track.scrollBy({ left: step(), behavior: "smooth" }));
+  track.addEventListener("scroll", update, { passive: true });
+  // Clic sur la carte (hors boutons) : ouvre l'annonce dans un nouvel onglet.
+  const open = (e) => {
+    const card = e.target.closest(".post[data-url]");
+    if (!card || e.target.closest("a, button")) return;
+    window.open(card.dataset.url, "_blank", "noopener");
+  };
+  track.addEventListener("click", open);
+  track.addEventListener("keydown", (e) => { if (e.key === "Enter") open(e); });
   root.appendChild(wrap);
+  requestAnimationFrame(update);
   scrollChat();
 }
 function renderHistory() {
   $("#chat").innerHTML = "";
   showConversationStarted(state.messages.length > 0);
   for (const m of state.messages) {
+    if (m.listings?.length) addCards(m.listings); // carrousel au-dessus, texte de l'agent en dessous
     addMsg(esc(m.content), m.role === "user" ? "user" : "bot");
-    if (m.listings?.length) addCards(m.listings);
   }
 }
 
@@ -277,8 +330,8 @@ async function answer(text) {
     const listings = Array.isArray(data.listings) ? data.listings : [];
     state.messages.push({ role: "assistant", content: data.reply, listings });
     persist();
+    if (listings.length) addCards(listings); // carrousel au-dessus, texte de l'agent en dessous
     addMsg(esc(data.reply), "bot");
-    if (listings.length) addCards(listings);
     speak(data.reply);
   } catch (err) {
     typing.remove();

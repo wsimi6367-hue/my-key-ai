@@ -56,6 +56,9 @@ Langue de l'interface et des réponses : français. Devise : FCFA (XOF).
 - Un `Bien` renvoyé : `id, demo, transaction, typeTx, type, categorie, standing, capacite, titre, ville, commune, zone, quartier, repere, prix, periodicite, conditions,
   surface, pieces, chambres, sdb, meuble, equipements, description, publie, contact{nom,typeAnnonceur,telephone,whatsapp,email},
   plateforme, url, image, autresImages`.
+- Biens dans le chat : carrousel horizontal (`addCards` / `postCard` dans `js/app.js`, styles « Carrousel » en fin de `css/styles.css`, 13/12/2026) au-dessus du texte de l'IA :
+  cartes de 260 px, image 4:3 (vignette grise si absente), annonceur, titre, prix, lieu, boutons « Voir l'annonce » et WhatsApp ; clic sur la carte = annonce dans un nouvel onglet ;
+  flèches ‹ › et défilement au doigt. Construit à partir de `listings` (aucun JSON demandé à l'IA, rien lu sur Facebook). L'écran Recherche garde les fiches complètes (`listingCard`).
 - Mémoire : la conversation et le `sessionId` sont gardés dans `localStorage` (l'appli fonctionne aussi sans).
 - PWA : `manifest.webmanifest`, `sw.js` (coquille en cache, réseau d'abord, le chat n'est jamais mis en cache),
   icônes dans `icons/`. Bouton « Installer l'application » dans le menu (aide pas à pas sur iPhone).
