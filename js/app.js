@@ -249,8 +249,8 @@ function postCard(b) {
   return `
   <article class="post${url ? " linked" : ""}"${url ? ` data-url="${esc(url)}" role="link" tabindex="0" aria-label="${esc(b.titre)} : ouvrir l'annonce"` : ""}>
     <div class="ph">
-      ${TYPE_ICON[b.type] || TYPE_ICON.default}
-      ${img ? `<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
+      <div class="ph-fallback"><span class="dom">${esc(domainOf(url) || author)}</span><span class="t">${esc(b.titre)}</span></div>
+      ${img ? `<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}
       <span class="tag ${isSale ? "sale" : "rent"}">${isSale ? "À vendre" : "À louer"}${b.type ? ` · ${esc(b.type)}` : ""}</span>
     </div>
     <div class="body">
@@ -289,9 +289,63 @@ function addCards(listings, root = $("#chat")) {
   };
   track.addEventListener("click", open);
   track.addEventListener("keydown", (e) => { if (e.key === "Enter") open(e); });
+  // Image : celle du Sheet d'abord ; si elle manque ou ne s'affiche pas, aperçu du lien (/api/preview), sinon carte grise.
+  wrap.querySelectorAll(".post").forEach((card) => {
+    const img = card.querySelector(".ph img");
+    if (!img) return previewImage(card);
+    img.addEventListener("error", () => { img.remove(); previewImage(card); }, { once: true });
+  });
   root.appendChild(wrap);
   requestAnimationFrame(update);
   scrollChat();
+}
+const domainOf = (u) => { try { return new URL(u).hostname.replace(/^(www|m|web|mobile)\./i, ""); } catch { return ""; } };
+
+/* ---------- Aperçu des liens (image de l'annonce) ----------
+   Point d'accès Cloudflare du projet my-key-ai (functions/api/preview.js), appelé aussi depuis GitHub Pages.
+   3 demandes à la fois au plus ; résultat gardé en mémoire pendant la visite. Un échec laisse simplement la carte grise. */
+const previewCache = new Map();
+const previewQueue = [];
+let previewActive = 0;
+function fetchPreview(url) {
+  if (!previewCache.has(url)) {
+    previewCache.set(url, new Promise((resolve) => {
+      previewQueue.push(async () => {
+        try {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 9000);
+          const r = await fetch(`${CONFIG.previewUrl}?url=${encodeURIComponent(url)}`, { signal: ctrl.signal });
+          clearTimeout(t);
+          resolve(r.ok ? await r.json() : { image: null });
+        } catch { resolve({ image: null }); }
+      });
+      pumpPreviews();
+    }));
+  }
+  return previewCache.get(url);
+}
+function pumpPreviews() {
+  while (previewActive < 3 && previewQueue.length) {
+    const job = previewQueue.shift();
+    previewActive++;
+    job().finally(() => { previewActive--; pumpPreviews(); });
+  }
+}
+async function previewImage(card) {
+  const url = card.dataset.url;
+  if (!url || !CONFIG.previewUrl) return;
+  card.classList.add("loading");
+  const data = await fetchPreview(url);
+  card.classList.remove("loading");
+  const src = data && safeUrl(data.image);
+  if (!src) {
+    if (data?.site) card.querySelector(".ph-fallback .dom").textContent = data.site;
+    return;
+  }
+  const img = new Image();
+  img.alt = ""; img.referrerPolicy = "no-referrer"; img.decoding = "async";
+  img.onload = () => card.querySelector(".ph").appendChild(img);
+  img.src = src;
 }
 function renderHistory() {
   $("#chat").innerHTML = "";

@@ -1,6 +1,6 @@
 // Service worker de My Key AI : garde l'appli disponible (coquille hors ligne).
 // Le chat IA (requêtes POST vers n8n) n'est jamais mis en cache.
-const CACHE = "mykeyai-v21";
+const CACHE = "mykeyai-v22";
 const SHELL = [
   "./", "index.html", "manifest.webmanifest", "css/styles.css",
   "js/app.js", "js/api.js", "js/config.js", "js/geo.js", "js/icons.js", "js/search.js", "js/auth.js", "js/firebase-config.js",
@@ -16,6 +16,7 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== "GET") return;
+  if (url.pathname.includes("/api/")) return; // aperçus de liens : jamais dans le cache de l'appli
   if (url.origin === location.origin) {
     // Réseau d'abord (mises à jour immédiates), cache si hors ligne.
     e.respondWith(
