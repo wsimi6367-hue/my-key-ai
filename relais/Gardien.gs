@@ -124,6 +124,8 @@ function gardienCopie_(refSh, rows) {
   const max = Math.max(refSh.getMaxRows(), rows.length);
   if (refSh.getMaxRows() < rows.length) refSh.insertRowsAfter(refSh.getMaxRows(), rows.length - refSh.getMaxRows());
   if (refSh.getMaxColumns() < NC) refSh.insertColumnsAfter(refSh.getMaxColumns(), NC - refSh.getMaxColumns());
+  // la copie contient les listes / règles de validation du vrai Sheet (ex. Prix « nombre uniquement ») : on les retire, ce n'est qu'une copie
+  refSh.getRange(1, 1, max, refSh.getMaxColumns()).clearDataValidations();
   refSh.getRange(1, 1, max, NC).clearContent();
   // format « texte brut » : rien n'est interprété (ni formule, ni nombre, ni date), comme une écriture RAW
   const rg = refSh.getRange(1, 1, rows.length, NC);
