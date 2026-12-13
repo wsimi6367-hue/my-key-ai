@@ -21,7 +21,10 @@ Langue de l'interface et des réponses : français. Devise : FCFA (XOF).
   dans Google Apps Script (EN LIGNE depuis le 13/12/2026, version 2 du déploiement, même adresse `CONFIG.relayUrl`, testé dans l'appli ; manifeste `relais/appsscript.json`) (`relais/Code.gs`, même code que le workflow n8n, Gemini appelé directement, clé `GEMINI_API_KEY` dans les propriétés du script) ;
   **revenir sur n8n plus tard s'il y a beaucoup d'utilisateurs** (propriété `MODE` = `n8n` dans le projet Apps Script). Sauvegarde complète des six
   workflows dans `n8n-sauvegarde/` (jetons retirés). Gardien porté en Apps Script et EN SERVICE depuis le 13/12/2026 12h14 (`relais/Gardien.gs`, même projet, même logique que n8n, déclencheur toutes les heures via `installerGardien()`, essai à blanc `essaiGardien()`).
-  Veille (tâche Claude en pause depuis le 13/12), corrections, ajout de biens et publication du site My Key sont à l'arrêt tant que n8n est arrêté (publication : portage prévu). Description ci-dessous = fonctionnement d'origine, toujours valable pour le code du chat.
+  Publication du site My Key portée en Apps Script et EN SERVICE depuis le 13/12/2026 17h09 (`relais/Publication.gs`, toutes les heures via `installerPublication()`, essai `essaiPublication()`) :
+  nouveau fichier Drive public « My Key - annonces publiques (Apps Script).json » (`1HXHa5R1fV-FMleuaswtJJYJ3RFihzs6q`, propriétaire wsimi6367, ID gardé dans la propriété `PUB_FILE_ID`), lu par le site (`DATA_URL`) ;
+  l'ancien fichier `1oFFXKYX…` (compte n8n sordikiorlaworla3) n'est plus mis à jour. IndexNow envoyé par le script (mémoire dans les propriétés `INDEXNOW_*`). Manifeste : scope `drive` ajouté.
+  Veille (tâche Claude en pause depuis le 13/12), corrections et ajout de biens sont à l'arrêt tant que n8n est arrêté. Description ci-dessous = fonctionnement d'origine, toujours valable pour le code du chat.
 - Le chat et la recherche passent par le workflow n8n **« My Key AI – Chat »** (id `iUXATrfSv4ckMzan`),
   webhook `POST https://appn8ncloud81.app.n8n.cloud/webhook/mykey-chat`.
   - Entrée : `{ sessionId, message, history: [{ role: "user"|"assistant", content }] }`.

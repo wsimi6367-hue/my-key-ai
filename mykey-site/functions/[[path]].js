@@ -1,10 +1,10 @@
 // My Key — site public des annonces immobilières de Côte d'Ivoire, conçu d'abord pour les IA (ChatGPT, Gemini, Claude, Perplexity…).
 // Pages HTML simples rendues côté serveur (lisibles sans JavaScript), étiquettes schema.org, llms.txt, sitemap, flux JSON.
-// Les données viennent d'un fichier JSON public mis à jour chaque heure par n8n (« My Key – Publication ») :
+// Les données viennent d'un fichier JSON public mis à jour chaque heure par Google Apps Script (relais/Publication.gs, depuis le 13/12/2026 ; avant : n8n « My Key – Publication ») :
 // biens Disponibles seulement, SANS téléphone, nom d'annonceur, lien d'origine ni photo.
 // Le contact s'obtient uniquement sur My Key AI, par le lien direct ?bien=ID.
 
-const DATA_URL = 'https://drive.google.com/uc?export=download&id=1oFFXKYXFvJnNjDk7uqJKlWVA9xVduWJG';
+const DATA_URL = 'https://drive.google.com/uc?export=download&id=1HXHa5R1fV-FMleuaswtJJYJ3RFihzs6q';
 const APP = 'https://my-key-ai.pages.dev/';
 const CACHE_SECONDS = 600;
 // Clé IndexNow (publique par nature : Bing la lit ici pour vérifier que les signalements viennent bien de nous).
@@ -32,7 +32,7 @@ async function loadData(env, ctx) {
     }
   }
   try {
-    const urls = [url, 'https://drive.usercontent.google.com/download?id=1oFFXKYXFvJnNjDk7uqJKlWVA9xVduWJG&export=download&confirm=t'];
+    const urls = [url, 'https://drive.usercontent.google.com/download?id=1HXHa5R1fV-FMleuaswtJJYJ3RFihzs6q&export=download&confirm=t'];
     let data = null, lastErr = null;
     for (const u of (env && env.DATA_URL) ? [url] : urls) {
       try { const r = await fetch(u, { cf: { cacheTtl: 0 } }); if (!r.ok) throw new Error('HTTP ' + r.status); data = await r.json(); break; } catch (e) { lastErr = e; }
