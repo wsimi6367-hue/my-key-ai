@@ -303,7 +303,7 @@ function postCard(b) {
       ${img ? `<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}
     </div>
     <footer class="meta">
-      <span class="mp"><b>${esc(fmtPrice(b))}</b>${loc ? `<small>${esc(loc)}</small>` : ""}</span>
+      <span class="mp"><b>${esc(fmtPrice(b))}</b>${loc ? `<small>${esc(loc)}</small>` : ""}<span class="mk-badge"><i aria-hidden="true"></i>Trouvé par My Key AI</span></span>
       ${!b.demo && digits ? `<a class="wa" href="https://wa.me/${digits}?text=${waText}" target="_blank" rel="noopener" aria-label="Contacter l'annonceur sur WhatsApp">${WA_ICON}</a>` : ""}
     </footer>
   </article>`;

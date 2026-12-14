@@ -455,3 +455,10 @@ body.viewer-open { overflow: hidden; }
   background: #1f1f1f; border: 1px solid #333; color: #fff; text-decoration: none; font-weight: 600; font-size: 14px; }
 .viewer .v-btn svg { width: 18px; height: 18px; --post-bg: #1f1f1f; }
 .viewer .v-btn.wa { background: var(--green); border-color: var(--green); color: #061006; }
+
+/* Étiquette « Trouvé par My Key AI » sous le prix (la marque My Key, hors du cadre Facebook) */
+.post .mk-badge { display: inline-flex; align-items: center; gap: 6px; margin-top: 5px; align-self: flex-start; padding: 3px 9px 3px 6px;
+  border-radius: 999px; background: rgba(91,234,91,.12); border: 1px solid rgba(91,234,91,.35); color: var(--green); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.post .mk-badge i { width: 40px; height: 14px; flex: none; background-color: currentColor;
+  -webkit-mask: url("../img/logo.png") center / contain no-repeat; mask: url("../img/logo.png") center / contain no-repeat; }
+:root[data-theme="light"] .post .mk-badge { color: #008a3c; background: rgba(0,138,60,.08); border-color: rgba(0,138,60,.3); }
