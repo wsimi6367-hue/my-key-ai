@@ -412,9 +412,10 @@ function showEmbed(card) {
    Le lecteur reste INVISIBLE tant que Facebook ne l'a pas réellement affiché (publication publique) ;
    s'il refuse (privée, supprimée, « n'autorise pas la connexion »), il est retiré et l'affiche My Key reste. */
 let fbSdk = null;
-// Une vraie publication (en-tête + photo / vidéo sur 350 px de large) mesure bien plus de 300 px ; le cadre gris de Facebook
-// « Cette publication n'est plus disponible… » (privée, supprimée) mesure environ 240 px → il est écarté et l'affiche My Key reste.
-const FB_MIN_H = 300;
+// Le cadre gris de Facebook « Cette publication n'est plus disponible… » (privée, supprimée) mesure environ 245 px de haut
+// sur 350 px de large (mesuré sur la capture du 14/12/2026). On écarte cette hauteur précise (215 à 275 px), pas les autres :
+// une vraie publication, même courte, reste affichée.
+const FB_MIN_H = 120, FB_ERR_MIN = 215, FB_ERR_MAX = 275;
 function loadFbSdk() {
   if (!fbSdk) fbSdk = new Promise((resolve, reject) => {
     if (window.FB?.XFBML) return resolve(window.FB);
@@ -451,10 +452,17 @@ function fbEmbed(card, href) {
     try { FB.XFBML.parse(wrap); } catch { wrap.remove(); return; }
     // Facebook rend l'iframe visible et lui donne sa hauteur seulement quand la publication s'affiche vraiment.
     const t0 = Date.now();
+    let lastH = -1;
     const check = () => {
       const f = wrap.querySelector("iframe");
-      const ok = f && getComputedStyle(f).visibility !== "hidden" && f.offsetHeight >= FB_MIN_H && el.getAttribute("fb-xfbml-state") === "rendered";
-      if (ok) { wrap.classList.add("on"); card.classList.add("embed"); return; }
+      const h = f ? f.offsetHeight : 0;
+      const ready = f && getComputedStyle(f).visibility !== "hidden" && el.getAttribute("fb-xfbml-state") === "rendered" && h >= FB_MIN_H;
+      // Hauteur stable sur deux mesures (Facebook ajuste la taille en plusieurs fois) avant de décider.
+      if (ready && h === lastH) {
+        if (h >= FB_ERR_MIN && h <= FB_ERR_MAX) { wrap.remove(); return; } // cadre « plus disponible » → affiche My Key
+        wrap.classList.add("on"); card.classList.add("embed"); return;
+      }
+      lastH = ready ? h : -1;
       if (Date.now() - t0 > 12000) { wrap.remove(); return; } // refusé ou trop long : affiche My Key
       setTimeout(check, 400);
     };
