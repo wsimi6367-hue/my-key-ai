@@ -18,7 +18,7 @@ export async function onRequestGet({ request, waitUntil }) {
   if (!target) return json({ title: null, description: null, image: null, site: null, url: null, error: "url" }, 400, 300);
 
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  const key = new Request("https://preview.mykeyai.internal/v3?u=" + encodeURIComponent(target.href));
+  const key = new Request("https://preview.mykeyai.internal/v4?u=" + encodeURIComponent(target.href));
   if (cache) {
     const hit = await cache.match(key).catch(() => null);
     if (hit) return withCors(hit);
@@ -91,7 +91,7 @@ async function fbFetch(url, end) {
 }
 
 // Réponse : { embed, href, prive }.
-//  prive = true seulement si c'est SÛR (groupe, message « plus disponible », lecteur interdit) → l'appli montre l'affiche My Key.
+//  prive = true seulement si c'est SÛR (message « plus disponible », lecteur interdit) → l'appli montre l'affiche My Key.
 //  Sinon (Facebook lent, réponse différente pour un serveur…), prive = false : c'est le téléphone du client qui essaie le lecteur
 //  officiel et ne l'affiche que si Facebook le rend vraiment. Ainsi aucune publication publique n'est écartée à tort.
 export async function facebookEmbed(target) {
@@ -111,7 +111,7 @@ export async function facebookEmbed(target) {
       u = n;
       res.href = u.href;
     }
-    if (/\/groups\//i.test(u.pathname)) return { ...res, prive: true }; // groupes : jamais intégrables
+    // Groupes : pas écartés d'office (un groupe PUBLIC peut s'afficher) ; le lecteur officiel décide, comme pour le reste.
     // 2. Lecteur officiel : vidéo / reel ou publication.
     const video = /\/(reel|reels|videos|watch)\b|\/share\/(v|r)\//i.test(u.pathname) || /fb\.watch$/i.test(target.hostname);
     const href = encodeURIComponent(u.href);
