@@ -462,3 +462,11 @@ body.viewer-open { overflow: hidden; }
 .post .mk-badge i { width: 40px; height: 14px; flex: none; background-color: currentColor;
   -webkit-mask: url("../img/logo.png") center / contain no-repeat; mask: url("../img/logo.png") center / contain no-repeat; }
 :root[data-theme="light"] .post .mk-badge { color: #008a3c; background: rgba(0,138,60,.08); border-color: rgba(0,138,60,.3); }
+
+/* Cartes animées : fondu entre les photos + petits points */
+.post .ph img.slide { opacity: 0; transition: opacity .6s ease; }
+.post .ph img.slide.on { opacity: 1; }
+.post .ph .dots { position: absolute; left: 0; right: 0; bottom: 8px; z-index: 2; display: flex; justify-content: center; gap: 5px; pointer-events: none; }
+.post .ph .dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.55); box-shadow: 0 0 3px rgba(0,0,0,.5); }
+.post .ph .dots i.on { background: #fff; width: 14px; border-radius: 3px; }
+@media (prefers-reduced-motion: reduce) { .post .ph img.slide { transition: none; } }

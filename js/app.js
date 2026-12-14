@@ -340,6 +340,7 @@ function addCards(listings, root = $("#chat")) {
     img.addEventListener("error", () => { (card._badImg ||= new Set()).add(img.src); img.remove(); previewImage(card); }, { once: true });
   });
   root.appendChild(wrap);
+  wrap.querySelectorAll(".post").forEach(watchCard); // animation : photos qui défilent, vidéos qui jouent (cartes visibles)
   requestAnimationFrame(update);
   scrollChat();
 }
@@ -361,6 +362,7 @@ function closeViewer(fromPop) {
   if (!viewerEl) return;
   viewerEl.remove(); viewerEl = null;
   document.body.classList.remove("viewer-open");
+  pauseAllCards();
   if (!fromPop && history.state?.viewer) history.back();
 }
 window.addEventListener("popstate", () => closeViewer(true)); // bouton Retour du téléphone : ferme la visionneuse
@@ -404,6 +406,7 @@ function openViewer(card) {
     </footer>`;
   document.body.appendChild(viewerEl);
   document.body.classList.add("viewer-open");
+  pauseAllCards();
   history.pushState({ ...(history.state || {}), viewer: 1 }, "");
   const v = viewerEl;
   v.querySelector(".v-close").addEventListener("click", () => closeViewer());
@@ -505,7 +508,7 @@ function embedUrl(url) {
   }
   if (/tiktok\.com$/i.test(h)) {
     const m = u.pathname.match(/\/video\/(\d+)/);
-    return m ? `https://www.tiktok.com/embed/v2/${m[1]}` : null;
+    return m ? `https://www.tiktok.com/player/v1/${m[1]}?autoplay=1&loop=1&music_info=0&description=0&rel=0` : null; // lecteur officiel, lecture automatique
   }
   return null;
 }
@@ -545,6 +548,86 @@ function loadFbSdk() {
   }).catch((e) => { fbSdk = null; throw e; });
   return fbSdk;
 }
+/* ---------- Cartes animées ----------
+   Dès l'arrivée, sans toucher : les photos de chaque carte défilent toutes seules (fondu toutes les 3 s) et les vidéos
+   Facebook / TikTok jouent sans le son. Seules les cartes visibles à l'écran s'animent (économie de données et de batterie) ;
+   une carte qui sort de l'écran s'arrête. Rien ne bouge si le téléphone demande de réduire les animations. */
+const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+let fbVideoSeq = 0;
+const fbVideoCards = new Map();   // id du lecteur → carte
+let fbVideoListening = false;
+function listenFbVideos(FB) {
+  if (fbVideoListening) return;
+  fbVideoListening = true;
+  try {
+    FB.Event.subscribe("xfbml.ready", (msg) => {
+      if (msg.type !== "video") return;
+      const card = fbVideoCards.get(msg.id);
+      if (!card) return;
+      card._player = msg.instance;
+      try { msg.instance.mute(); } catch {}
+      if (card._visible && !calm && !viewerEl) { try { msg.instance.play(); } catch {} } else { try { msg.instance.pause(); } catch {} }
+    });
+  } catch {}
+}
+function cardSlides(card) {
+  const b = card._bien || {};
+  const list = [];
+  const add = (u) => { u = safeUrl(u); if (u && !list.includes(u) && !card._badImg?.has(u)) list.push(u); };
+  add(b.image);
+  String(b.autresImages || "").match(/https?:\/\/[^\s,;|"'<>]+/g)?.forEach(add);
+  return list;
+}
+function slideNext(card) {
+  const ph = card.querySelector(".ph");
+  const cur = ph.querySelector("img.on, img:not(.slide)");
+  if (!cur || card.classList.contains("embed")) return; // pas de photo à faire défiler (aperçu Facebook, affiche…)
+  const list = cardSlides(card);
+  if (list.length < 2) return;
+  const at = list.indexOf(cur.getAttribute("src"));
+  const nextUrl = list[(at + 1) % list.length];
+  const im = new Image();
+  im.alt = ""; im.referrerPolicy = "no-referrer"; im.decoding = "async";
+  im.className = "slide";
+  im.onload = () => {
+    if (!cur.isConnected) return;
+    ph.appendChild(im);
+    requestAnimationFrame(() => { im.classList.add("on"); cur.classList.remove("on"); });
+    setTimeout(() => cur.remove(), 700);
+    let dots = ph.querySelector(".dots");
+    if (!dots) { dots = document.createElement("span"); dots.className = "dots"; ph.appendChild(dots); }
+    const i = list.indexOf(nextUrl);
+    dots.innerHTML = list.slice(0, 8).map((_, k) => `<i${k === i ? ' class="on"' : ""}></i>`).join("");
+  };
+  im.onerror = () => { (card._badImg ||= new Set()).add(nextUrl); }; // photo cassée : ignorée au tour suivant
+  im.src = nextUrl;
+}
+function setCardActive(card, visible) {
+  card._visible = visible;
+  applyCard(card);
+}
+function applyCard(card) {
+  const on = card._visible && !viewerEl && !document.hidden;
+  clearInterval(card._timer);
+  card._timer = null;
+  if (calm) return;
+  if (on) {
+    card._timer = setInterval(() => slideNext(card), 3000 + Math.round(Math.random() * 600)); // léger décalage entre cartes
+    try { card._player?.play(); } catch {}
+  } else {
+    try { card._player?.pause(); } catch {}
+  }
+}
+const cardSeen = window.IntersectionObserver ? new IntersectionObserver((entries) => {
+  for (const e of entries) setCardActive(e.target, e.isIntersecting && e.intersectionRatio >= 0.5);
+}, { threshold: [0, 0.5] }) : null;
+function watchCard(card) { if (cardSeen) cardSeen.observe(card); }
+// Visionneuse ouverte : tout s'arrête ; fermée : les cartes visibles repartent.
+function pauseAllCards() {
+  document.querySelectorAll(".carousel .post").forEach(applyCard);
+}
+document.addEventListener("visibilitychange", pauseAllCards); // appli en arrière-plan : tout s'arrête
+
 const fbSeen = window.IntersectionObserver ? new IntersectionObserver((entries) => {
   for (const e of entries) if (e.isIntersecting) { fbSeen.unobserve(e.target); e.target._fbGo?.(); }
 }, { rootMargin: "200px 400px" }) : null;
@@ -560,7 +643,7 @@ function fbEmbed(card, href) {
     const el = document.createElement("div");
     el.className = video ? "fb-video" : "fb-post";
     el.dataset.href = href; el.dataset.width = "350"; el.dataset.showText = "false";
-    if (video) el.dataset.allowfullscreen = "true";
+    if (video) { el.dataset.allowfullscreen = "true"; el.dataset.autoplay = "true"; el.id = `fbv-${++fbVideoSeq}`; fbVideoCards.set(el.id, card); listenFbVideos(FB); }
     wrap.appendChild(el);
     ph.appendChild(wrap);
     const fit = () => { if (!ph.clientWidth) return; const k = ph.clientWidth / 350; wrap.style.transform = `scale(${k})`; wrap.style.minHeight = `${ph.clientHeight / k}px`; };
