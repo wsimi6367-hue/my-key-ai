@@ -380,14 +380,9 @@ function embedUrl(url) {
   let u;
   try { u = new URL(url); } catch { return null; }
   const h = u.hostname.replace(/^(www|m|web|mobile)\./i, "");
-  const enc = encodeURIComponent(u.href);
-  if (/^(facebook\.com|fb\.com|fb\.watch)$/i.test(h)) {
-    if (/\/groups\//i.test(u.pathname)) return null; // groupe (souvent fermé) : Facebook n'en donne pas d'aperçu → affiche My Key
-    const video = /fb\.watch/i.test(h) || /\/(reel|reels|videos|watch)\b|\/share\/(v|r)\//i.test(u.pathname);
-    return video
-      ? `https://www.facebook.com/plugins/video.php?href=${enc}&show_text=false&width=260`
-      : `https://www.facebook.com/plugins/post.php?href=${enc}&show_text=false&width=350`;
-  }
+  // Facebook : son lecteur intégré est refusé pour la plupart des annonces (groupes, publications non publiques :
+  // « www.facebook.com n'autorise pas la connexion »), et l'appli ne peut pas le détecter → affiche My Key à la place.
+  if (/^(facebook\.com|fb\.com|fb\.watch)$/i.test(h)) return null;
   if (/^instagram\.com$/i.test(h)) {
     const m = u.pathname.match(/\/(p|reel|reels|tv)\/([\w-]+)/i);
     return m ? `https://www.instagram.com/${m[1].toLowerCase() === "reels" ? "reel" : m[1].toLowerCase()}/${m[2]}/embed/` : null;
@@ -417,7 +412,7 @@ const isMeta = (url) => /(^|\.)(facebook\.com|fb\.com|fb\.watch|instagram\.com)$
 async function previewImage(card) {
   const url = card.dataset.url;
   if (!url) return;
-  if (isMeta(url)) { showEmbed(card); return; } // Facebook / Instagram : leur aperçu officiel, sinon l'affiche My Key
+  if (isMeta(url)) { showEmbed(card); return; } // Facebook : affiche My Key ; Instagram : son lecteur officiel
   if (!CONFIG.previewUrl) { showEmbed(card); return; }
   card.classList.add("loading");
   const data = await fetchPreview(url);
