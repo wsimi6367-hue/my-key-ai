@@ -337,7 +337,7 @@ function addCards(listings, root = $("#chat")) {
   wrap.querySelectorAll(".post").forEach((card) => {
     const img = card.querySelector(".ph img");
     if (!img) return previewImage(card);
-    img.addEventListener("error", () => { img.remove(); previewImage(card); }, { once: true });
+    img.addEventListener("error", () => { (card._badImg ||= new Set()).add(img.src); img.remove(); previewImage(card); }, { once: true });
   });
   root.appendChild(wrap);
   requestAnimationFrame(update);
@@ -374,6 +374,8 @@ function openViewer(card) {
   const loc = [b.quartier && b.quartier !== "Autre / non précisé" ? b.quartier : null, b.zone && b.zone !== b.commune ? b.zone : null, b.commune].filter(Boolean).join(", ");
   const pf = platformOf(b, url);
   const waText = encodeURIComponent(`Bonjour, je vous contacte via My Key AI au sujet de votre annonce : ${b.titre}`);
+  // Sans photo utilisable : publication Facebook en grand si elle est publique, sinon l'affiche My Key.
+  const fallbackStage = () => fbOn ? `<div class="v-fb"></div>` : `<div class="v-poster post">${posterHtml(b, url, pf, loc)}</div>`;
   closeViewer(true);
   viewerEl = document.createElement("div");
   viewerEl.className = "viewer";
@@ -387,10 +389,9 @@ function openViewer(card) {
     </header>
     <div class="v-stage">
       ${imgs.length
-        ? `<div class="v-track">${imgs.map((u) => `<figure class="v-slide"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></figure>`).join("")}</div>
+        ? `<div class="v-track">${imgs.map((u) => `<figure class="v-slide"><img src="${esc(u)}" alt="" referrerpolicy="no-referrer"></figure>`).join("")}</div>
            ${imgs.length > 1 ? `<button class="v-nav prev" type="button" aria-label="Photo précédente">‹</button><button class="v-nav next" type="button" aria-label="Photo suivante">›</button>` : ""}`
-        : fbOn ? `<div class="v-fb"></div>`
-        : `<div class="v-poster post">${posterHtml(b, url, pf, loc)}</div>`}
+        : fallbackStage()}
     </div>
     <footer class="v-info">
       <p class="v-title">${esc(b.titre || "")}</p>
@@ -420,10 +421,27 @@ function openViewer(card) {
   if (track) {
     v.querySelector(".v-nav.prev")?.addEventListener("click", () => go(-1));
     v.querySelector(".v-nav.next")?.addEventListener("click", () => go(1));
-    track.addEventListener("scroll", () => { if (imgs.length > 1) count.textContent = `${cur() + 1} / ${imgs.length}`; }, { passive: true });
-    track.querySelectorAll("img").forEach((im) => im.addEventListener("error", () => im.closest(".v-slide").classList.add("err"), { once: true }));
+    track.addEventListener("scroll", () => { const n = track.children.length; if (n > 1) count.textContent = `${cur() + 1} / ${n}`; }, { passive: true });
+    // Photo qui ne charge pas (lien expiré…) : retirée ; s'il n'en reste aucune, on montre la publication ou l'affiche (jamais d'écran noir).
+    let left = imgs.length;
+    const fail = (im) => {
+      (card._badImg ||= new Set()).add(im.getAttribute("src"));
+      im.closest(".v-slide")?.remove();
+      left--;
+      if (left <= 0) {
+        v.querySelector(".v-stage").innerHTML = fallbackStage();
+        count.textContent = "";
+        if (fbOn) mountFb();
+      } else if (left > 1) count.textContent = `${cur() + 1} / ${left}`;
+      else { count.textContent = ""; v.querySelectorAll(".v-nav").forEach((n) => n.remove()); }
+    };
+    track.querySelectorAll("img").forEach((im) => {
+      if (im.complete && !im.naturalWidth) fail(im);
+      else im.addEventListener("error", () => fail(im), { once: true });
+    });
   }
   // Publication Facebook publique : son lecteur officiel en grand (toutes ses photos, sa vidéo)
+  function mountFb() {
   const fbBox = v.querySelector(".v-fb");
   if (fbBox) {
     loadFbSdk().then((FB) => {
@@ -436,6 +454,8 @@ function openViewer(card) {
       FB.XFBML.parse(fbBox);
     }).catch(() => {});
   }
+  }
+  mountFb();
 }
 
 const domainOf = (u) => { try { return new URL(u).hostname.replace(/^(www|m|web|mobile)\./i, ""); } catch { return ""; } };
