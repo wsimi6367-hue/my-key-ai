@@ -324,11 +324,12 @@ function addCards(listings, root = $("#chat")) {
   prev.addEventListener("click", () => track.scrollBy({ left: -step(), behavior: "smooth" }));
   next.addEventListener("click", () => track.scrollBy({ left: step(), behavior: "smooth" }));
   track.addEventListener("scroll", update, { passive: true });
-  // Clic sur la carte (hors boutons) : ouvre l'annonce dans un nouvel onglet.
+  // Toucher une carte (hors boutons) : visionneuse plein écran dans l'appli (photos en grand) ; l'annonce d'origine reste à un bouton.
+  wrap.querySelectorAll(".post").forEach((card, i) => { card._bien = listings[i]; });
   const open = (e) => {
-    const card = e.target.closest(".post[data-url]");
+    const card = e.target.closest(".post");
     if (!card || e.target.closest("a, button")) return;
-    window.open(card.dataset.url, "_blank", "noopener");
+    openViewer(card);
   };
   track.addEventListener("click", open);
   track.addEventListener("keydown", (e) => { if (e.key === "Enter") open(e); });
@@ -342,6 +343,101 @@ function addCards(listings, root = $("#chat")) {
   requestAnimationFrame(update);
   scrollChat();
 }
+/* ---------- Visionneuse plein écran ----------
+   Photos du bien en grand, à faire défiler (glisser, flèches, clavier), sans quitter l'appli.
+   Photos : celles du Sheet (Image principale + Autres images) et l'aperçu du lien. Publication Facebook publique sans photo enregistrée :
+   le lecteur officiel de Facebook en grand. Sinon l'affiche My Key. Bouton « Voir l'annonce » pour aller sur la plateforme. */
+function bienImages(b, card) {
+  const list = [];
+  const add = (u) => { u = safeUrl(u); if (u && !list.includes(u)) list.push(u); };
+  add(b.image);
+  String(b.autresImages || "").match(/https?:\/\/[^\s,;|"'<>]+/g)?.forEach(add);
+  const shown = card.querySelector(".ph img");
+  if (shown?.complete && shown.naturalWidth) add(shown.src);
+  return list.filter((u) => !card._badImg?.has(u));
+}
+let viewerEl = null;
+function closeViewer(fromPop) {
+  if (!viewerEl) return;
+  viewerEl.remove(); viewerEl = null;
+  document.body.classList.remove("viewer-open");
+  if (!fromPop && history.state?.viewer) history.back();
+}
+window.addEventListener("popstate", () => closeViewer(true)); // bouton Retour du téléphone : ferme la visionneuse
+function openViewer(card) {
+  const b = card._bien || {};
+  const url = card.dataset.url || "";
+  const imgs = bienImages(b, card);
+  const fbOn = card.querySelector(".fbwrap.on");
+  const c = b.contact || {};
+  const digits = String(c.whatsapp || c.telephone || "").replace(/\D/g, "");
+  const loc = [b.quartier && b.quartier !== "Autre / non précisé" ? b.quartier : null, b.zone && b.zone !== b.commune ? b.zone : null, b.commune].filter(Boolean).join(", ");
+  const pf = platformOf(b, url);
+  const waText = encodeURIComponent(`Bonjour, je vous contacte via My Key AI au sujet de votre annonce : ${b.titre}`);
+  closeViewer(true);
+  viewerEl = document.createElement("div");
+  viewerEl.className = "viewer";
+  viewerEl.setAttribute("role", "dialog");
+  viewerEl.setAttribute("aria-modal", "true");
+  viewerEl.setAttribute("aria-label", b.titre || "Annonce");
+  viewerEl.innerHTML = `
+    <header class="v-top">
+      <button class="v-close" type="button" aria-label="Fermer">✕</button>
+      <span class="v-count">${imgs.length > 1 ? `1 / ${imgs.length}` : ""}</span>
+    </header>
+    <div class="v-stage">
+      ${imgs.length
+        ? `<div class="v-track">${imgs.map((u) => `<figure class="v-slide"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></figure>`).join("")}</div>
+           ${imgs.length > 1 ? `<button class="v-nav prev" type="button" aria-label="Photo précédente">‹</button><button class="v-nav next" type="button" aria-label="Photo suivante">›</button>` : ""}`
+        : fbOn ? `<div class="v-fb"></div>`
+        : `<div class="v-poster post">${posterHtml(b, url, pf, loc)}</div>`}
+    </div>
+    <footer class="v-info">
+      <p class="v-title">${esc(b.titre || "")}</p>
+      <p class="v-mp"><b>${esc(fmtPrice(b))}</b>${loc ? ` · ${esc(loc)}` : ""}</p>
+      ${b.description ? `<p class="v-desc">${esc(String(b.description).slice(0, 600))}</p>` : ""}
+      <div class="v-actions">
+        ${!b.demo && digits ? `<a class="v-btn wa" href="https://wa.me/${digits}?text=${waText}" target="_blank" rel="noopener">${WA_ICON}<span>WhatsApp</span></a>` : ""}
+        ${url ? `<a class="v-btn" href="${esc(url)}" target="_blank" rel="noopener">${PLATFORM_ICON[pf.key]}<span>Voir l'annonce</span></a>` : ""}
+      </div>
+    </footer>`;
+  document.body.appendChild(viewerEl);
+  document.body.classList.add("viewer-open");
+  history.pushState({ ...(history.state || {}), viewer: 1 }, "");
+  const v = viewerEl;
+  v.querySelector(".v-close").addEventListener("click", () => closeViewer());
+  v.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeViewer();
+    if (e.key === "ArrowRight") go(1);
+    if (e.key === "ArrowLeft") go(-1);
+  });
+  v.tabIndex = -1; v.focus();
+  // Défilement des photos
+  const track = v.querySelector(".v-track");
+  const count = v.querySelector(".v-count");
+  const cur = () => (track ? Math.round(track.scrollLeft / Math.max(1, track.clientWidth)) : 0);
+  const go = (d) => { if (track) track.scrollTo({ left: (cur() + d) * track.clientWidth, behavior: "smooth" }); };
+  if (track) {
+    v.querySelector(".v-nav.prev")?.addEventListener("click", () => go(-1));
+    v.querySelector(".v-nav.next")?.addEventListener("click", () => go(1));
+    track.addEventListener("scroll", () => { if (imgs.length > 1) count.textContent = `${cur() + 1} / ${imgs.length}`; }, { passive: true });
+    track.querySelectorAll("img").forEach((im) => im.addEventListener("error", () => im.closest(".v-slide").classList.add("err"), { once: true }));
+  }
+  // Publication Facebook publique : son lecteur officiel en grand (toutes ses photos, sa vidéo)
+  const fbBox = v.querySelector(".v-fb");
+  if (fbBox) {
+    loadFbSdk().then((FB) => {
+      if (!viewerEl || !fbBox.isConnected) return;
+      const w = Math.max(350, Math.min(500, fbBox.clientWidth || 350));
+      const video = /\/(reel|reels|videos|watch)\b|\/share\/(v|r)\//i.test(card._fbHref || url);
+      fbBox.innerHTML = `<div class="${video ? "fb-video" : "fb-post"}" data-href="${esc(card._fbHref || url)}" data-width="${w}" data-show-text="true"${video ? ' data-allowfullscreen="true"' : ""}></div>`;
+      const fit = () => { const k = Math.min(1, (fbBox.clientWidth || w) / w); fbBox.firstElementChild.style.transform = `scale(${k})`; };
+      fit();
+      FB.XFBML.parse(fbBox);
+    }).catch(() => {});
+  }
+}
+
 const domainOf = (u) => { try { return new URL(u).hostname.replace(/^(www|m|web|mobile)\./i, ""); } catch { return ""; } };
 
 /* ---------- Aperçu des liens (image de l'annonce) ----------
@@ -433,6 +529,7 @@ const fbSeen = window.IntersectionObserver ? new IntersectionObserver((entries) 
   for (const e of entries) if (e.isIntersecting) { fbSeen.unobserve(e.target); e.target._fbGo?.(); }
 }, { rootMargin: "200px 400px" }) : null;
 function fbEmbed(card, href) {
+  card._fbHref = href;
   const ph = card.querySelector(".ph");
   const video = /\/(reel|reels|videos|watch)\b|\/share\/(v|r)\//i.test(href) || /fb\.watch/i.test(href);
   const go = async () => {

@@ -376,7 +376,7 @@ button.danger:disabled { opacity: .7; }
 .post .ph iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; z-index: 1; background: transparent; }
 .post.embed .ph { aspect-ratio: 4 / 5; }
 .post .fbwrap { position: absolute; top: 0; left: 0; width: 350px; transform-origin: 0 0; z-index: 1; opacity: 0; pointer-events: none; transition: opacity .3s; background: #fff; }
-.post .fbwrap.on { opacity: 1; pointer-events: auto; }
+.post .fbwrap.on { opacity: 1; pointer-events: none; } /* toucher la carte ouvre la visionneuse de l'appli */
 .post .fbwrap iframe { position: static; inset: auto; width: 350px; height: auto; }
 .post .ph-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; padding: 12px 12px 14px;
   background: linear-gradient(160deg, #3a3a3a, #2c2c2c); color: #d6d6d6; }
@@ -426,3 +426,32 @@ button.danger:disabled { opacity: .7; }
 :root[data-theme="light"] .post .poster.tx-vente .kind-ic { stroke: #b07d0c; }
 :root[data-theme="light"] .post .poster .where { color: #555; }
 :root[data-theme="light"] .post .poster .src { color: #777; }
+
+/* Visionneuse plein écran (toucher une carte du carrousel) */
+body.viewer-open { overflow: hidden; }
+.viewer { position: fixed; inset: 0; z-index: 1000; background: #000; color: #f2f2f2; display: flex; flex-direction: column; outline: none; }
+.viewer .v-top { display: flex; align-items: center; justify-content: space-between; padding: calc(10px + env(safe-area-inset-top)) 12px 8px; }
+.viewer .v-close { width: 42px; height: 42px; border-radius: 50%; border: 0; background: rgba(255,255,255,.12); color: #fff; font-size: 20px; cursor: pointer; }
+.viewer .v-count { font-size: 14px; font-weight: 600; color: #d0d0d0; padding-right: 6px; }
+.viewer .v-stage { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.viewer .v-track { display: flex; width: 100%; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; }
+.viewer .v-track::-webkit-scrollbar { display: none; }
+.viewer .v-slide { flex: 0 0 100%; height: 100%; margin: 0; scroll-snap-align: center; display: grid; place-items: center; }
+.viewer .v-slide img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.viewer .v-slide.err { display: none; }
+.viewer .v-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%; border: 0;
+  background: rgba(40,40,40,.85); color: #fff; font-size: 28px; line-height: 1; padding-bottom: 4px; cursor: pointer; }
+.viewer .v-nav.prev { left: 8px; } .viewer .v-nav.next { right: 8px; }
+.viewer .v-fb { width: min(500px, calc(100% - 24px)); max-height: 100%; overflow-y: auto; background: #fff; border-radius: 12px; }
+.viewer .v-fb > div { transform-origin: 0 0; }
+.viewer .v-poster { padding: 0; display: block; width: min(420px, calc(100% - 32px)); aspect-ratio: 1 / 1; position: relative; border-radius: 18px; overflow: hidden; }
+.viewer .v-info { padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0,0,0,.9) 20%); }
+.viewer .v-title { margin: 0 0 4px; font-size: 15px; font-weight: 600; line-height: 1.35; }
+.viewer .v-mp { margin: 0 0 6px; font-size: 14px; color: #cfcfcf; }
+.viewer .v-mp b { color: var(--green); }
+.viewer .v-desc { margin: 0 0 10px; font-size: 13px; line-height: 1.4; color: #bdbdbd; max-height: 5.6em; overflow-y: auto; white-space: pre-line; }
+.viewer .v-actions { display: flex; gap: 10px; }
+.viewer .v-btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; border-radius: 22px;
+  background: #1f1f1f; border: 1px solid #333; color: #fff; text-decoration: none; font-weight: 600; font-size: 14px; }
+.viewer .v-btn svg { width: 18px; height: 18px; --post-bg: #1f1f1f; }
+.viewer .v-btn.wa { background: var(--green); border-color: var(--green); color: #061006; }
