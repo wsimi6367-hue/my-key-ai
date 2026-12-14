@@ -412,6 +412,9 @@ function showEmbed(card) {
    Le lecteur reste INVISIBLE tant que Facebook ne l'a pas réellement affiché (publication publique) ;
    s'il refuse (privée, supprimée, « n'autorise pas la connexion »), il est retiré et l'affiche My Key reste. */
 let fbSdk = null;
+// Une vraie publication (en-tête + photo / vidéo sur 350 px de large) mesure bien plus de 300 px ; le cadre gris de Facebook
+// « Cette publication n'est plus disponible… » (privée, supprimée) mesure environ 240 px → il est écarté et l'affiche My Key reste.
+const FB_MIN_H = 300;
 function loadFbSdk() {
   if (!fbSdk) fbSdk = new Promise((resolve, reject) => {
     if (window.FB?.XFBML) return resolve(window.FB);
@@ -442,7 +445,7 @@ function fbEmbed(card, href) {
     if (video) el.dataset.allowfullscreen = "true";
     wrap.appendChild(el);
     ph.appendChild(wrap);
-    const fit = () => { if (ph.clientWidth) wrap.style.transform = `scale(${ph.clientWidth / 350})`; };
+    const fit = () => { if (!ph.clientWidth) return; const k = ph.clientWidth / 350; wrap.style.transform = `scale(${k})`; wrap.style.minHeight = `${ph.clientHeight / k}px`; };
     fit();
     if (window.ResizeObserver) new ResizeObserver(fit).observe(ph);
     try { FB.XFBML.parse(wrap); } catch { wrap.remove(); return; }
@@ -450,7 +453,7 @@ function fbEmbed(card, href) {
     const t0 = Date.now();
     const check = () => {
       const f = wrap.querySelector("iframe");
-      const ok = f && getComputedStyle(f).visibility !== "hidden" && f.offsetHeight >= 140 && el.getAttribute("fb-xfbml-state") === "rendered";
+      const ok = f && getComputedStyle(f).visibility !== "hidden" && f.offsetHeight >= FB_MIN_H && el.getAttribute("fb-xfbml-state") === "rendered";
       if (ok) { wrap.classList.add("on"); card.classList.add("embed"); return; }
       if (Date.now() - t0 > 12000) { wrap.remove(); return; } // refusé ou trop long : affiche My Key
       setTimeout(check, 400);
