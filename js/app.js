@@ -356,7 +356,7 @@ function fetchPreview(url) {
       previewQueue.push(async () => {
         try {
           const ctrl = new AbortController();
-          const t = setTimeout(() => ctrl.abort(), 9000);
+          const t = setTimeout(() => ctrl.abort(), 12000);
           const r = await fetch(`${CONFIG.previewUrl}?url=${encodeURIComponent(url)}`, { signal: ctrl.signal });
           clearTimeout(t);
           resolve(r.ok ? await r.json() : { image: null });
@@ -406,8 +406,9 @@ function showEmbed(card, given) {
   const ph = card.querySelector(".ph");
   if (/facebook\.com\/plugins/.test(src)) { // lecteur Facebook : 350 px de large minimum, réduit à la taille de la carte
     f.className = "fb";
-    const fit = () => { const k = (ph.clientWidth || 236) / 350; f.style.transform = `scale(${k})`; f.style.height = `${(ph.clientHeight || 295) / k}px`; };
+    const fit = () => { if (!ph.clientWidth) return; const k = ph.clientWidth / 350; f.style.transform = `scale(${k})`; f.style.height = `${(ph.clientHeight || 295) / k}px`; };
     requestAnimationFrame(fit);
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(ph); // carte affichée plus tard, rotation de l'écran…
   }
   ph.appendChild(f);
   card.classList.add("embed");

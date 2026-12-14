@@ -24,7 +24,7 @@ export async function onRequestGet({ request, waitUntil }) {
     if (hit) return withCors(hit);
   }
   const data = await preview(target);
-  const resp = json(data, 200, data.image ? TTL : 6 * 3600); // un échec est retenté plus tôt (6 h)
+  const resp = json(data, 200, data.image || data.embed ? TTL : 6 * 3600); // un échec est retenté plus tôt (6 h)
   if (cache) {
     const p = cache.put(key, resp.clone()).catch(() => {});
     if (waitUntil) waitUntil(p); else await p;
@@ -78,11 +78,12 @@ export async function preview(target) {
 // On interroge le lecteur officiel comme le ferait le navigateur du client : s'il répond normalement et autorise l'affichage
 // dans un autre site, on renvoie son adresse (embed) ; sinon embed = null et l'appli montre l'affiche My Key.
 const FB = /(^|\.)(facebook\.com|fb\.com|fb\.watch)$/i;
-const FB_REFUS = /no longer available|isn.t available|n.est plus disponible|n.est pas disponible|contenu (n.est|non) disponible|content isn.t available|id="login_form"|name="login"|\/login\/?\?/i;
+const FB_REFUS = /no longer available|isn.t available|n.est plus disponible|n.est pas disponible|contenu (n.est|non) disponible|content isn.t available|id="login_form"/i;
+const FB_DEADLINE_MS = 7000; // l'appli attend 12 s : on répond toujours avant
 
-async function fbFetch(url) {
+async function fbFetch(url, end) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => ctrl.abort(), Math.max(500, Math.min(TIMEOUT_MS, end - Date.now())));
   try {
     return await fetch(url, { redirect: "manual", signal: ctrl.signal,
       headers: { "user-agent": UA, accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", "accept-language": "fr-FR,fr;q=0.9,en;q=0.8" } });
@@ -90,11 +91,13 @@ async function fbFetch(url) {
 }
 
 export async function facebookEmbed(target) {
+  const end = Date.now() + FB_DEADLINE_MS;
   try {
     // 1. Lien de partage (/share/…, fb.watch) : on suit la redirection vers l'adresse réelle de la publication.
     let u = new URL(target.href);
     for (let i = 0; i < 3 && (/\/share\//i.test(u.pathname) || /fb\.watch$/i.test(u.hostname)); i++) {
-      const r = await fbFetch(u.href);
+      if (Date.now() > end) return null;
+      const r = await fbFetch(u.href, end);
       const loc = r.headers.get("location");
       try { await r.body?.cancel(); } catch {}
       if (!loc) break;
@@ -110,14 +113,15 @@ export async function facebookEmbed(target) {
       ? `https://www.facebook.com/plugins/video.php?href=${href}&show_text=false&width=350&height=438`
       : `https://www.facebook.com/plugins/post.php?href=${href}&show_text=false&width=350`;
     // 3. Le lecteur doit répondre 200, autoriser l'affichage dans un autre site et ne pas afficher d'erreur / de connexion.
-    const r = await fbFetch(src);
+    if (Date.now() > end) return null;
+    const r = await fbFetch(src, end);
     if (r.status !== 200) { try { await r.body?.cancel(); } catch {} return null; }
     const xfo = (r.headers.get("x-frame-options") || "").toLowerCase();
     const csp = (r.headers.get("content-security-policy") || "").toLowerCase();
     const fa = csp.match(/frame-ancestors([^;]*)/);
     if (/deny|sameorigin/.test(xfo) || (fa && !/\*|https:/.test(fa[1]))) { try { await r.body?.cancel(); } catch {} return null; }
     const html = await r.text();
-    if (FB_REFUS.test(html.slice(0, 400000))) return null;
+    if (html.length < 300 || FB_REFUS.test(html.slice(0, 400000))) return null; // page vide ou message d'erreur
     return src;
   } catch { return null; }
 }
