@@ -35,6 +35,10 @@ export async function onRequestGet({ request, waitUntil }) {
 // ---------- Lecture de la page ----------
 export async function preview(target) {
   const out = { title: null, description: null, image: null, site: siteName(target), url: target.href };
+  if (/(^|\.)tiktok\.com$/i.test(target.hostname)) { // TikTok : son service oEmbed public officiel (sans clé) donne la miniature
+    const t = await tiktokOembed(target);
+    if (t) return { ...out, ...t };
+  }
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
@@ -63,6 +67,18 @@ export async function preview(target) {
     } finally { clearTimeout(timer); }
   } catch { /* délai dépassé, page refusée, réseau : image = null */ }
   return out;
+}
+
+async function tiktokOembed(target) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  try {
+    const r = await fetch("https://www.tiktok.com/oembed?url=" + encodeURIComponent(target.href), { signal: ctrl.signal, headers: { accept: "application/json" } });
+    if (!r.ok) return null;
+    const d = await r.json();
+    const image = absolute(d.thumbnail_url, target);
+    return image ? { image, title: clean(d.title), site: "tiktok.com", description: clean(d.author_name) } : null;
+  } catch { return null; } finally { clearTimeout(timer); }
 }
 
 async function readHead(res, ctrl) {

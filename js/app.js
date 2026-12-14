@@ -347,15 +347,57 @@ function pumpPreviews() {
     job().finally(() => { previewActive--; pumpPreviews(); });
   }
 }
+/* Aperçu officiel des réseaux sociaux (comme WhatsApp) : lecteur intégré public fourni par Facebook, Instagram, TikTok.
+   Rien n'est téléchargé : le téléphone du client affiche directement l'aperçu de la publication (photo ou vidéo jouable). */
+function embedUrl(url) {
+  let u;
+  try { u = new URL(url); } catch { return null; }
+  const h = u.hostname.replace(/^(www|m|web|mobile)\./i, "");
+  const enc = encodeURIComponent(u.href);
+  if (/^(facebook\.com|fb\.com|fb\.watch)$/i.test(h)) {
+    const video = /fb\.watch/i.test(h) || /\/(reel|reels|videos|watch)\b|\/share\/(v|r)\//i.test(u.pathname);
+    return video
+      ? `https://www.facebook.com/plugins/video.php?href=${enc}&show_text=false&width=260`
+      : `https://www.facebook.com/plugins/post.php?href=${enc}&show_text=false&width=350`;
+  }
+  if (/^instagram\.com$/i.test(h)) {
+    const m = u.pathname.match(/\/(p|reel|reels|tv)\/([\w-]+)/i);
+    return m ? `https://www.instagram.com/${m[1].toLowerCase() === "reels" ? "reel" : m[1].toLowerCase()}/${m[2]}/embed/` : null;
+  }
+  if (/tiktok\.com$/i.test(h)) {
+    const m = u.pathname.match(/\/video\/(\d+)/);
+    return m ? `https://www.tiktok.com/embed/v2/${m[1]}` : null;
+  }
+  return null;
+}
+function showEmbed(card) {
+  const src = embedUrl(card.dataset.url);
+  if (!src) return false;
+  const f = document.createElement("iframe");
+  f.src = src;
+  f.loading = "lazy";
+  f.title = "Aperçu de la publication";
+  f.setAttribute("scrolling", "no");
+  f.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; fullscreen");
+  f.allowFullscreen = true;
+  card.querySelector(".ph").appendChild(f);
+  card.classList.add("embed");
+  return true;
+}
+const isMeta = (url) => /(^|\.)(facebook\.com|fb\.com|fb\.watch|instagram\.com)$/i.test(domainOf(url));
+
 async function previewImage(card) {
   const url = card.dataset.url;
-  if (!url || !CONFIG.previewUrl) return;
+  if (!url) return;
+  if (isMeta(url) && showEmbed(card)) return; // Facebook / Instagram : leur aperçu officiel directement
+  if (!CONFIG.previewUrl) { showEmbed(card); return; }
   card.classList.add("loading");
   const data = await fetchPreview(url);
   card.classList.remove("loading");
   const src = data && safeUrl(data.image);
   if (!src) {
     if (data?.site) card.querySelector(".ph-fallback .dom").textContent = data.site;
+    showEmbed(card); // ex. TikTok sans miniature : lecteur officiel
     return;
   }
   const img = new Image();

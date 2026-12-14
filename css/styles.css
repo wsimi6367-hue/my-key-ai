@@ -373,6 +373,8 @@ button.danger:disabled { opacity: .7; }
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .post .ph { position: relative; aspect-ratio: 1 / 1; border-radius: 14px; overflow: hidden; background: #333; }
 .post .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+.post .ph iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; z-index: 1; background: #000; }
+.post.embed .ph { aspect-ratio: 4 / 5; }
 .post .ph-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; padding: 12px 12px 14px;
   background: linear-gradient(160deg, #3a3a3a, #2c2c2c); color: #d6d6d6; }
 .post .ph-fallback .dom { font-size: 11px; font-weight: 600; letter-spacing: .02em; color: #9a9a9a; text-transform: lowercase; }
