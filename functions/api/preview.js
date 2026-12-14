@@ -24,7 +24,7 @@ export async function onRequestGet({ request, waitUntil }) {
     if (hit) return withCors(hit);
   }
   const data = await preview(target);
-  const resp = json(data, 200, data.image || data.embed ? TTL : 6 * 3600); // un échec est retenté plus tôt (6 h)
+  const resp = json(data, 200, data.image || data.embed || data.prive ? TTL : 6 * 3600); // un échec est retenté plus tôt (6 h)
   if (cache) {
     const p = cache.put(key, resp.clone()).catch(() => {});
     if (waitUntil) waitUntil(p); else await p;
@@ -36,8 +36,8 @@ export async function onRequestGet({ request, waitUntil }) {
 export async function preview(target) {
   const out = { title: null, description: null, image: null, site: siteName(target), url: target.href };
   if (FB.test(target.hostname)) { // Facebook : on vérifie si la publication accepte le lecteur intégré officiel (publique)
-    const embed = await facebookEmbed(target);
-    return { ...out, site: "facebook.com", embed };
+    const fb = await facebookEmbed(target);
+    return { ...out, site: "facebook.com", ...fb };
   }
   if (/(^|\.)tiktok\.com$/i.test(target.hostname)) { // TikTok : son service oEmbed public officiel (sans clé) donne la miniature
     const t = await tiktokOembed(target);
@@ -90,40 +90,47 @@ async function fbFetch(url, end) {
   } finally { clearTimeout(timer); }
 }
 
+// Réponse : { embed, href, prive }.
+//  prive = true seulement si c'est SÛR (groupe, message « plus disponible », lecteur interdit) → l'appli montre l'affiche My Key.
+//  Sinon (Facebook lent, réponse différente pour un serveur…), prive = false : c'est le téléphone du client qui essaie le lecteur
+//  officiel et ne l'affiche que si Facebook le rend vraiment. Ainsi aucune publication publique n'est écartée à tort.
 export async function facebookEmbed(target) {
   const end = Date.now() + FB_DEADLINE_MS;
+  const res = { embed: null, href: target.href, prive: false };
   try {
     // 1. Lien de partage (/share/…, fb.watch) : on suit la redirection vers l'adresse réelle de la publication.
     let u = new URL(target.href);
     for (let i = 0; i < 3 && (/\/share\//i.test(u.pathname) || /fb\.watch$/i.test(u.hostname)); i++) {
-      if (Date.now() > end) return null;
+      if (Date.now() > end) return res;
       const r = await fbFetch(u.href, end);
       const loc = r.headers.get("location");
       try { await r.body?.cancel(); } catch {}
       if (!loc) break;
       const n = new URL(loc, u);
-      if (!FB.test(n.hostname) || /\/login|checkpoint/i.test(n.pathname)) return null; // demande de connexion : pas public
+      if (!FB.test(n.hostname) || /\/login|checkpoint/i.test(n.pathname)) return res; // connexion demandée au serveur : on laisse le téléphone essayer
       u = n;
+      res.href = u.href;
     }
-    if (/\/groups\//i.test(u.pathname) || /\/login|checkpoint/i.test(u.pathname)) return null; // groupes : jamais intégrables
+    if (/\/groups\//i.test(u.pathname)) return { ...res, prive: true }; // groupes : jamais intégrables
     // 2. Lecteur officiel : vidéo / reel ou publication.
     const video = /\/(reel|reels|videos|watch)\b|\/share\/(v|r)\//i.test(u.pathname) || /fb\.watch$/i.test(target.hostname);
     const href = encodeURIComponent(u.href);
     const src = video
       ? `https://www.facebook.com/plugins/video.php?href=${href}&show_text=false&width=350&height=438`
       : `https://www.facebook.com/plugins/post.php?href=${href}&show_text=false&width=350`;
-    // 3. Le lecteur doit répondre 200, autoriser l'affichage dans un autre site et ne pas afficher d'erreur / de connexion.
-    if (Date.now() > end) return null;
+    // 3. Le lecteur doit répondre 200, autoriser l'affichage dans un autre site et ne pas afficher d'erreur.
+    if (Date.now() > end) return res;
     const r = await fbFetch(src, end);
-    if (r.status !== 200) { try { await r.body?.cancel(); } catch {} return null; }
+    if (r.status !== 200) { try { await r.body?.cancel(); } catch {} return res; }
     const xfo = (r.headers.get("x-frame-options") || "").toLowerCase();
     const csp = (r.headers.get("content-security-policy") || "").toLowerCase();
     const fa = csp.match(/frame-ancestors([^;]*)/);
-    if (/deny|sameorigin/.test(xfo) || (fa && !/\*|https:/.test(fa[1]))) { try { await r.body?.cancel(); } catch {} return null; }
+    if (/deny|sameorigin/.test(xfo) || (fa && !/\*|https:/.test(fa[1]))) { try { await r.body?.cancel(); } catch {} return { ...res, prive: true }; }
     const html = await r.text();
-    if (html.length < 300 || FB_REFUS.test(html.slice(0, 400000))) return null; // page vide ou message d'erreur
-    return src;
-  } catch { return null; }
+    if (FB_REFUS.test(html.slice(0, 400000))) return { ...res, prive: true }; // « publication plus disponible »
+    if (html.length < 300) return res;
+    return { ...res, embed: src };
+  } catch { return res; }
 }
 
 async function tiktokOembed(target) {

@@ -393,8 +393,8 @@ function embedUrl(url) {
   }
   return null;
 }
-function showEmbed(card, given) {
-  const src = given && /^https:\/\/www\.facebook\.com\/plugins\/(post|video)\.php\?/.test(given) ? given : embedUrl(card.dataset.url);
+function showEmbed(card) {
+  const src = embedUrl(card.dataset.url);
   if (!src) return false;
   const f = document.createElement("iframe");
   f.src = src;
@@ -404,15 +404,60 @@ function showEmbed(card, given) {
   f.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; fullscreen");
   f.allowFullscreen = true;
   const ph = card.querySelector(".ph");
-  if (/facebook\.com\/plugins/.test(src)) { // lecteur Facebook : 350 px de large minimum, réduit à la taille de la carte
-    f.className = "fb";
-    const fit = () => { if (!ph.clientWidth) return; const k = ph.clientWidth / 350; f.style.transform = `scale(${k})`; f.style.height = `${(ph.clientHeight || 295) / k}px`; };
-    requestAnimationFrame(fit);
-    if (window.ResizeObserver) new ResizeObserver(fit).observe(ph); // carte affichée plus tard, rotation de l'écran…
-  }
   ph.appendChild(f);
   card.classList.add("embed");
   return true;
+}
+/* Facebook : lecteur officiel via le SDK Facebook (connect.facebook.net), sur le téléphone du client.
+   Le lecteur reste INVISIBLE tant que Facebook ne l'a pas réellement affiché (publication publique) ;
+   s'il refuse (privée, supprimée, « n'autorise pas la connexion »), il est retiré et l'affiche My Key reste. */
+let fbSdk = null;
+function loadFbSdk() {
+  if (!fbSdk) fbSdk = new Promise((resolve, reject) => {
+    if (window.FB?.XFBML) return resolve(window.FB);
+    const t = setTimeout(() => reject(new Error("sdk")), 12000);
+    window.fbAsyncInit = () => { try { window.FB.init({ xfbml: false, version: "v19.0" }); clearTimeout(t); resolve(window.FB); } catch (e) { reject(e); } };
+    const sc = document.createElement("script");
+    sc.src = "https://connect.facebook.net/fr_FR/sdk.js";
+    sc.async = true; sc.defer = true; sc.crossOrigin = "anonymous";
+    sc.onerror = () => { clearTimeout(t); reject(new Error("sdk")); };
+    document.head.appendChild(sc);
+  }).catch((e) => { fbSdk = null; throw e; });
+  return fbSdk;
+}
+const fbSeen = window.IntersectionObserver ? new IntersectionObserver((entries) => {
+  for (const e of entries) if (e.isIntersecting) { fbSeen.unobserve(e.target); e.target._fbGo?.(); }
+}, { rootMargin: "200px 400px" }) : null;
+function fbEmbed(card, href) {
+  const ph = card.querySelector(".ph");
+  const video = /\/(reel|reels|videos|watch)\b|\/share\/(v|r)\//i.test(href) || /fb\.watch/i.test(href);
+  const go = async () => {
+    let FB;
+    try { FB = await loadFbSdk(); } catch { return; } // SDK bloqué (bloqueur de pubs…) : l'affiche reste
+    const wrap = document.createElement("div");
+    wrap.className = "fbwrap";
+    const el = document.createElement("div");
+    el.className = video ? "fb-video" : "fb-post";
+    el.dataset.href = href; el.dataset.width = "350"; el.dataset.showText = "false";
+    if (video) el.dataset.allowfullscreen = "true";
+    wrap.appendChild(el);
+    ph.appendChild(wrap);
+    const fit = () => { if (ph.clientWidth) wrap.style.transform = `scale(${ph.clientWidth / 350})`; };
+    fit();
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(ph);
+    try { FB.XFBML.parse(wrap); } catch { wrap.remove(); return; }
+    // Facebook rend l'iframe visible et lui donne sa hauteur seulement quand la publication s'affiche vraiment.
+    const t0 = Date.now();
+    const check = () => {
+      const f = wrap.querySelector("iframe");
+      const ok = f && getComputedStyle(f).visibility !== "hidden" && f.offsetHeight >= 140 && el.getAttribute("fb-xfbml-state") === "rendered";
+      if (ok) { wrap.classList.add("on"); card.classList.add("embed"); return; }
+      if (Date.now() - t0 > 12000) { wrap.remove(); return; } // refusé ou trop long : affiche My Key
+      setTimeout(check, 400);
+    };
+    setTimeout(check, 600);
+  };
+  if (fbSeen) { card._fbGo = go; fbSeen.observe(card); } else go();
 }
 const isMeta = (url) => /(^|\.)(facebook\.com|fb\.com|fb\.watch|instagram\.com)$/i.test(domainOf(url));
 
@@ -424,8 +469,8 @@ async function previewImage(card) {
   card.classList.add("loading");
   const data = await fetchPreview(url);
   card.classList.remove("loading");
-  // Facebook : publication publique → lecteur officiel (photo / vidéo jouable) ; privée ou groupe → l'affiche My Key reste.
-  if (isMeta(url)) { if (data?.embed) showEmbed(card, data.embed); return; }
+  // Facebook : privée ou groupe (sûr) → l'affiche My Key reste ; sinon le téléphone essaie le lecteur officiel.
+  if (isMeta(url)) { if (!data?.prive) fbEmbed(card, safeUrl(data?.href) || url); return; }
   const src = data && safeUrl(data.image);
   if (!src) {
     if (data?.site) card.querySelector(".ph-fallback .dom").textContent = data.site;
