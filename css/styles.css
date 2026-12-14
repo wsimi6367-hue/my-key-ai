@@ -375,6 +375,7 @@ button.danger:disabled { opacity: .7; }
 .post .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
 .post .ph iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; z-index: 1; background: transparent; }
 .post.embed .ph { aspect-ratio: 4 / 5; }
+.post .ph iframe.fb { right: auto; bottom: auto; width: 350px; transform-origin: 0 0; background: #fff; }
 .post .ph-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; padding: 12px 12px 14px;
   background: linear-gradient(160deg, #3a3a3a, #2c2c2c); color: #d6d6d6; }
 .post .ph-fallback .dom { font-size: 11px; font-weight: 600; letter-spacing: .02em; color: #9a9a9a; text-transform: lowercase; }

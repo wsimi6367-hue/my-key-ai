@@ -393,8 +393,8 @@ function embedUrl(url) {
   }
   return null;
 }
-function showEmbed(card) {
-  const src = embedUrl(card.dataset.url);
+function showEmbed(card, given) {
+  const src = given && /^https:\/\/www\.facebook\.com\/plugins\/(post|video)\.php\?/.test(given) ? given : embedUrl(card.dataset.url);
   if (!src) return false;
   const f = document.createElement("iframe");
   f.src = src;
@@ -403,7 +403,13 @@ function showEmbed(card) {
   f.setAttribute("scrolling", "no");
   f.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; fullscreen");
   f.allowFullscreen = true;
-  card.querySelector(".ph").appendChild(f);
+  const ph = card.querySelector(".ph");
+  if (/facebook\.com\/plugins/.test(src)) { // lecteur Facebook : 350 px de large minimum, réduit à la taille de la carte
+    f.className = "fb";
+    const fit = () => { const k = (ph.clientWidth || 236) / 350; f.style.transform = `scale(${k})`; f.style.height = `${(ph.clientHeight || 295) / k}px`; };
+    requestAnimationFrame(fit);
+  }
+  ph.appendChild(f);
   card.classList.add("embed");
   return true;
 }
@@ -412,11 +418,13 @@ const isMeta = (url) => /(^|\.)(facebook\.com|fb\.com|fb\.watch|instagram\.com)$
 async function previewImage(card) {
   const url = card.dataset.url;
   if (!url) return;
-  if (isMeta(url)) { showEmbed(card); return; } // Facebook : affiche My Key ; Instagram : son lecteur officiel
+  if (/(^|\.)instagram\.com$/i.test(domainOf(url))) { showEmbed(card); return; } // Instagram : son lecteur officiel
   if (!CONFIG.previewUrl) { showEmbed(card); return; }
   card.classList.add("loading");
   const data = await fetchPreview(url);
   card.classList.remove("loading");
+  // Facebook : publication publique → lecteur officiel (photo / vidéo jouable) ; privée ou groupe → l'affiche My Key reste.
+  if (isMeta(url)) { if (data?.embed) showEmbed(card, data.embed); return; }
   const src = data && safeUrl(data.image);
   if (!src) {
     if (data?.site) card.querySelector(".ph-fallback .dom").textContent = data.site;

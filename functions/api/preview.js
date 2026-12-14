@@ -18,7 +18,7 @@ export async function onRequestGet({ request, waitUntil }) {
   if (!target) return json({ title: null, description: null, image: null, site: null, url: null, error: "url" }, 400, 300);
 
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  const key = new Request("https://preview.mykeyai.internal/?u=" + encodeURIComponent(target.href));
+  const key = new Request("https://preview.mykeyai.internal/v3?u=" + encodeURIComponent(target.href));
   if (cache) {
     const hit = await cache.match(key).catch(() => null);
     if (hit) return withCors(hit);
@@ -35,6 +35,10 @@ export async function onRequestGet({ request, waitUntil }) {
 // ---------- Lecture de la page ----------
 export async function preview(target) {
   const out = { title: null, description: null, image: null, site: siteName(target), url: target.href };
+  if (FB.test(target.hostname)) { // Facebook : on vérifie si la publication accepte le lecteur intégré officiel (publique)
+    const embed = await facebookEmbed(target);
+    return { ...out, site: "facebook.com", embed };
+  }
   if (/(^|\.)tiktok\.com$/i.test(target.hostname)) { // TikTok : son service oEmbed public officiel (sans clé) donne la miniature
     const t = await tiktokOembed(target);
     if (t) return { ...out, ...t };
@@ -67,6 +71,55 @@ export async function preview(target) {
     } finally { clearTimeout(timer); }
   } catch { /* délai dépassé, page refusée, réseau : image = null */ }
   return out;
+}
+
+// ---------- Facebook : lecteur intégré officiel (plugins/post.php, plugins/video.php) ----------
+// Facebook n'accepte d'afficher dans un autre site que les publications PUBLIQUES (pas les groupes ni les publications privées).
+// On interroge le lecteur officiel comme le ferait le navigateur du client : s'il répond normalement et autorise l'affichage
+// dans un autre site, on renvoie son adresse (embed) ; sinon embed = null et l'appli montre l'affiche My Key.
+const FB = /(^|\.)(facebook\.com|fb\.com|fb\.watch)$/i;
+const FB_REFUS = /no longer available|isn.t available|n.est plus disponible|n.est pas disponible|contenu (n.est|non) disponible|content isn.t available|id="login_form"|name="login"|\/login\/?\?/i;
+
+async function fbFetch(url) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  try {
+    return await fetch(url, { redirect: "manual", signal: ctrl.signal,
+      headers: { "user-agent": UA, accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", "accept-language": "fr-FR,fr;q=0.9,en;q=0.8" } });
+  } finally { clearTimeout(timer); }
+}
+
+export async function facebookEmbed(target) {
+  try {
+    // 1. Lien de partage (/share/…, fb.watch) : on suit la redirection vers l'adresse réelle de la publication.
+    let u = new URL(target.href);
+    for (let i = 0; i < 3 && (/\/share\//i.test(u.pathname) || /fb\.watch$/i.test(u.hostname)); i++) {
+      const r = await fbFetch(u.href);
+      const loc = r.headers.get("location");
+      try { await r.body?.cancel(); } catch {}
+      if (!loc) break;
+      const n = new URL(loc, u);
+      if (!FB.test(n.hostname) || /\/login|checkpoint/i.test(n.pathname)) return null; // demande de connexion : pas public
+      u = n;
+    }
+    if (/\/groups\//i.test(u.pathname) || /\/login|checkpoint/i.test(u.pathname)) return null; // groupes : jamais intégrables
+    // 2. Lecteur officiel : vidéo / reel ou publication.
+    const video = /\/(reel|reels|videos|watch)\b|\/share\/(v|r)\//i.test(u.pathname) || /fb\.watch$/i.test(target.hostname);
+    const href = encodeURIComponent(u.href);
+    const src = video
+      ? `https://www.facebook.com/plugins/video.php?href=${href}&show_text=false&width=350&height=438`
+      : `https://www.facebook.com/plugins/post.php?href=${href}&show_text=false&width=350`;
+    // 3. Le lecteur doit répondre 200, autoriser l'affichage dans un autre site et ne pas afficher d'erreur / de connexion.
+    const r = await fbFetch(src);
+    if (r.status !== 200) { try { await r.body?.cancel(); } catch {} return null; }
+    const xfo = (r.headers.get("x-frame-options") || "").toLowerCase();
+    const csp = (r.headers.get("content-security-policy") || "").toLowerCase();
+    const fa = csp.match(/frame-ancestors([^;]*)/);
+    if (/deny|sameorigin/.test(xfo) || (fa && !/\*|https:/.test(fa[1]))) { try { await r.body?.cancel(); } catch {} return null; }
+    const html = await r.text();
+    if (FB_REFUS.test(html.slice(0, 400000))) return null;
+    return src;
+  } catch { return null; }
 }
 
 async function tiktokOembed(target) {
