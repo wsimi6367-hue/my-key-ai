@@ -254,6 +254,33 @@ function initials(name) {
   const w = String(name || "").replace(/[^\p{L}\p{N} ]/gu, " ").trim().split(/\s+/).filter(Boolean);
   return ((w[0]?.[0] || "") + (w[1]?.[0] || "")).toUpperCase() || "MK";
 }
+/* Affiche My Key : montrée quand la publication n'a pas d'image accessible (groupe Facebook, publication privée,
+   lien sans aperçu). Faite à partir des infos du bien : type, à louer / à vendre, prix, lieu. */
+const KIND_ICON = {
+  maison: '<path d="M8 30 32 10l24 20M14 26v28h36V26" /><path d="M27 54V40h10v14" />',
+  immeuble: '<rect x="16" y="8" width="32" height="48" rx="2" /><path d="M23 17h6M35 17h6M23 27h6M35 27h6M23 37h6M35 37h6M28 56v-8h8v8" />',
+  terrain: '<path d="M6 50 22 26l10 12 8-10 18 22z" /><path d="M40 12v14M40 12l10 4-10 4" />',
+  commerce: '<path d="M10 24h44l-4-12H14zM12 24v30h40V24M24 54V38h16v16" /><path d="M10 24c0 4 4 6 7.3 6s7.3-2 7.3-6c0 4 4 6 7.4 6s7.3-2 7.3-6c0 4 4 6 7.4 6S54 28 54 24" />',
+};
+function kindOf(b) {
+  const t = `${b.type || ""} ${b.categorie || ""}`.toLowerCase();
+  if (/terrain|lot/.test(t)) return "terrain";
+  if (/magasin|boutique|local|bureau|commerc|entrep/.test(t)) return "commerce";
+  if (/appart|studio|chambre|immeuble|résidence|residence/.test(t)) return "immeuble";
+  return "maison";
+}
+function posterHtml(b, url, pf, loc) {
+  const vente = /vente/i.test(`${b.transaction || ""} ${b.typeTx || ""}`);
+  const kind = [b.type, b.pieces ? `${b.pieces} pièce${b.pieces > 1 ? "s" : ""}` : null].filter(Boolean).join(" · ");
+  return `<div class="ph-fallback poster ${vente ? "tx-vente" : "tx-loc"}">
+        <span class="badge">${vente ? "À vendre" : (/court/i.test(b.typeTx || "") ? "Location courte durée" : "À louer")}</span>
+        <svg class="kind-ic" viewBox="0 0 64 64" aria-hidden="true">${KIND_ICON[kindOf(b)]}</svg>
+        ${kind ? `<span class="kind">${esc(kind)}</span>` : ""}
+        <span class="price">${esc(fmtPrice(b))}</span>
+        ${loc ? `<span class="where">${esc(loc)}</span>` : ""}
+        <span class="src">Photos sur l'annonce · <span class="dom">${esc(domainOf(url) || pf.label)}</span></span>
+      </div>`;
+}
 function postCard(b) {
   const c = b.contact || {};
   const phone = c.whatsapp || c.telephone || "";
@@ -272,7 +299,7 @@ function postCard(b) {
     </header>
     <p class="text">${esc(b.titre)}</p>
     <div class="ph">
-      <div class="ph-fallback"><span class="dom">${esc(domainOf(url) || pf.label)}</span><span class="t">${esc(b.titre)}</span></div>
+      ${posterHtml(b, url, pf, loc)}
       ${img ? `<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}
     </div>
     <footer class="meta">
@@ -355,6 +382,7 @@ function embedUrl(url) {
   const h = u.hostname.replace(/^(www|m|web|mobile)\./i, "");
   const enc = encodeURIComponent(u.href);
   if (/^(facebook\.com|fb\.com|fb\.watch)$/i.test(h)) {
+    if (/\/groups\//i.test(u.pathname)) return null; // groupe (souvent fermé) : Facebook n'en donne pas d'aperçu → affiche My Key
     const video = /fb\.watch/i.test(h) || /\/(reel|reels|videos|watch)\b|\/share\/(v|r)\//i.test(u.pathname);
     return video
       ? `https://www.facebook.com/plugins/video.php?href=${enc}&show_text=false&width=260`
@@ -389,7 +417,7 @@ const isMeta = (url) => /(^|\.)(facebook\.com|fb\.com|fb\.watch|instagram\.com)$
 async function previewImage(card) {
   const url = card.dataset.url;
   if (!url) return;
-  if (isMeta(url) && showEmbed(card)) return; // Facebook / Instagram : leur aperçu officiel directement
+  if (isMeta(url)) { showEmbed(card); return; } // Facebook / Instagram : leur aperçu officiel, sinon l'affiche My Key
   if (!CONFIG.previewUrl) { showEmbed(card); return; }
   card.classList.add("loading");
   const data = await fetchPreview(url);

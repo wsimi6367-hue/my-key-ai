@@ -373,7 +373,7 @@ button.danger:disabled { opacity: .7; }
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .post .ph { position: relative; aspect-ratio: 1 / 1; border-radius: 14px; overflow: hidden; background: #333; }
 .post .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
-.post .ph iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; z-index: 1; background: #000; }
+.post .ph iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; z-index: 1; background: transparent; }
 .post.embed .ph { aspect-ratio: 4 / 5; }
 .post .ph-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; padding: 12px 12px 14px;
   background: linear-gradient(160deg, #3a3a3a, #2c2c2c); color: #d6d6d6; }
@@ -402,3 +402,24 @@ button.danger:disabled { opacity: .7; }
 :root[data-theme="light"] .post .ph-fallback .dom { color: #777; }
 :root[data-theme="light"] .post .wa { color: #fff; background: #00a046; }
 :root[data-theme="light"] .carousel .nav { background: rgba(255,255,255,.96); color: #111; border-color: #ddd; box-shadow: 0 4px 14px rgba(0,0,0,.15); }
+
+/* Affiche My Key (bien sans image accessible : groupe Facebook, publication privée…) */
+.post .ph-fallback.poster { justify-content: center; align-items: center; text-align: center; gap: 6px; padding: 16px;
+  background: radial-gradient(120% 90% at 50% 0%, #1f4d2a 0%, #14261a 55%, #101512 100%); color: #f2f2f2; }
+.post .ph-fallback.poster.tx-vente { background: radial-gradient(120% 90% at 50% 0%, #4d3f17 0%, #261f10 55%, #12100c 100%); }
+.post .poster .badge { position: absolute; top: 12px; left: 12px; padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+  background: var(--green); color: #061006; }
+.post .poster.tx-vente .badge { background: #f2c14e; color: #1c1404; }
+.post .poster .kind-ic { width: 76px; height: 76px; fill: none; stroke: var(--green); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: .95; }
+.post .poster.tx-vente .kind-ic { stroke: #f2c14e; }
+.post .poster .kind { font-size: 15px; font-weight: 700; }
+.post .poster .price { font-size: 19px; font-weight: 800; letter-spacing: -.01em; }
+.post .poster .where { font-size: 12.5px; color: #c9c9c9; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.post .poster .src { position: absolute; bottom: 10px; left: 0; right: 0; font-size: 10.5px; color: #9a9a9a; }
+.post .poster .src .dom { font-size: inherit; color: inherit; text-transform: none; letter-spacing: 0; font-weight: 600; }
+:root[data-theme="light"] .post .ph-fallback.poster { background: radial-gradient(120% 90% at 50% 0%, #d9f5dd 0%, #eef7ef 60%, #f7f9f7 100%); color: #161616; }
+:root[data-theme="light"] .post .ph-fallback.poster.tx-vente { background: radial-gradient(120% 90% at 50% 0%, #f7e8bf 0%, #faf4e4 60%, #fbfaf6 100%); }
+:root[data-theme="light"] .post .poster .kind-ic { stroke: #008a3c; }
+:root[data-theme="light"] .post .poster.tx-vente .kind-ic { stroke: #b07d0c; }
+:root[data-theme="light"] .post .poster .where { color: #555; }
+:root[data-theme="light"] .post .poster .src { color: #777; }
