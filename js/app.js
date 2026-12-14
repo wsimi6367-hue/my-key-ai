@@ -218,6 +218,33 @@ function listingCard(b) {
   </article>`;
 }
 
+/* ---------- Nouveautés (écran d'accueil) ----------
+   Avant toute question, le visiteur voit les derniers biens en carrousel animé (photos qui défilent, vidéos qui jouent).
+   Lus par le relais Google (GET ?action=nouveautes : sans IA, cache 15 min), gardés 10 min sur le téléphone. En cas d'échec : rien. */
+async function loadNews() {
+  const box = $("#news");
+  if (!box || !CONFIG.relayUrl) return;
+  let data = null;
+  try { const c = JSON.parse(sessionStorage.getItem("mykeyai.news") || "null"); if (c && Date.now() - c.t < 600000) data = c.d; } catch {}
+  if (!data) {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 15000);
+      const r = await fetch(`${CONFIG.relayUrl}?action=nouveautes`, { signal: ctrl.signal });
+      clearTimeout(t);
+      data = r.ok ? await r.json() : null;
+      if (data?.listings?.length) { try { sessionStorage.setItem("mykeyai.news", JSON.stringify({ t: Date.now(), d: data })); } catch {} }
+    } catch { data = null; }
+  }
+  const list = (data?.listings || []).slice(0, CONFIG.newsCount || 12);
+  if (!list.length) return;
+  const row = $("#news-row");
+  row.innerHTML = "";
+  addCards(list, row, { noScroll: true });
+  box.hidden = false;
+  $("#hero").classList.add("with-news"); // accueil plus compact : les cartes se voient dès l'ouverture
+}
+
 /* ---------- Assistant ---------- */
 function showConversationStarted(started) {
   $("#hero").classList.toggle("hidden", started);
@@ -308,7 +335,7 @@ function postCard(b) {
     </footer>
   </article>`;
 }
-function addCards(listings, root = $("#chat")) {
+function addCards(listings, root = $("#chat"), opts = {}) {
   const wrap = document.createElement("div");
   wrap.className = "carousel";
   wrap.innerHTML = `<div class="track">${listings.map(postCard).join("")}</div>
@@ -342,7 +369,7 @@ function addCards(listings, root = $("#chat")) {
   root.appendChild(wrap);
   wrap.querySelectorAll(".post").forEach(watchCard); // animation : photos qui défilent, vidéos qui jouent (cartes visibles)
   requestAnimationFrame(update);
-  scrollChat();
+  if (!opts.noScroll) scrollChat();
 }
 /* ---------- Visionneuse plein écran ----------
    Photos du bien en grand, à faire défiler (glisser, flèches, clavier), sans quitter l'appli.
@@ -1216,6 +1243,7 @@ applyTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark"
 renderTypeChips();
 renderSuggestions();
 renderHistory();
+loadNews(); // rangée « Nouveautés » de l'écran d'accueil
 route();
 openBienLink();
 animateWave();

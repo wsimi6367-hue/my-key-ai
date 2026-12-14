@@ -11,6 +11,8 @@ export const CONFIG = {
   chatTimeoutMs: 60000,
   // Aperçu des liens d'annonces (image, titre) sans clé : Cloudflare Pages Function functions/api/preview.js du projet my-key-ai.
   // Adresse complète pour que l'appli hébergée sur GitHub Pages l'utilise aussi. Mettre "" pour le désactiver.
+  // Rangée « Nouveautés » de l'écran d'accueil : derniers biens, lus par le relais (GET ?action=nouveautes, sans IA).
+  newsCount: 12,
   previewUrl: "https://my-key-ai.pages.dev/api/preview",
   currency: "FCFA",
   speechLang: "fr-FR",

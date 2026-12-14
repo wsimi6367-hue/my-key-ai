@@ -30,8 +30,23 @@ function doPost(e) {
   }
 }
 
-function doGet() {
+function doGet(e) {
+  if (e && e.parameter && e.parameter.action === 'nouveautes') return sortie(JSON.stringify(nouveautes_()));
   return sortie(JSON.stringify({ ok: true, service: 'My Key AI', mode: PropertiesService.getScriptProperties().getProperty('MODE') || 'apps-script' }));
+}
+
+// Rangée « Nouveautés » de l'écran d'accueil (GET ?action=nouveautes) : les 12 derniers biens Disponibles, sans IA (pas de quota Gemini).
+// Mise en cache 15 minutes pour ne pas relire le Sheet à chaque visiteur.
+function nouveautes_() {
+  var cache = CacheService.getScriptCache();
+  var hit = cache.get('nouveautes_v1');
+  if (hit) return JSON.parse(hit);
+  var lu = lireBiens_();
+  var catalogue = buildCatalog_(recoverPhones_(lu.sheet, lu.phones));
+  var liste = (catalogue.listings || []).filter(function (b) { return b.url && b.titre; }).slice(0, 12);
+  var out = { listings: liste, total: catalogue.count || 0, generatedAt: new Date().toISOString() };
+  try { cache.put('nouveautes_v1', JSON.stringify(out), 900); } catch (err) { /* trop gros pour le cache : tant pis */ }
+  return out;
 }
 
 function sortie(texte) {
