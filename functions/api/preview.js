@@ -18,7 +18,7 @@ export async function onRequestGet({ request, waitUntil }) {
   if (!target) return json({ title: null, description: null, image: null, site: null, url: null, error: "url" }, 400, 300);
 
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  const key = new Request("https://preview.mykeyai.internal/v4?u=" + encodeURIComponent(target.href));
+  const key = new Request("https://preview.mykeyai.internal/v5?u=" + encodeURIComponent(target.href));
   if (cache) {
     const hit = await cache.match(key).catch(() => null);
     if (hit) return withCors(hit);
@@ -127,7 +127,12 @@ export async function facebookEmbed(target) {
     const fa = csp.match(/frame-ancestors([^;]*)/);
     if (/deny|sameorigin/.test(xfo) || (fa && !/\*|https:/.test(fa[1]))) { try { await r.body?.cancel(); } catch {} return { ...res, prive: true }; }
     const html = await r.text();
-    if (FB_REFUS.test(html.slice(0, 400000))) return { ...res, prive: true }; // « publication plus disponible »
+    // « Publication plus disponible » : seulement si le lecteur n'affiche AUCUN contenu (photo ou vidéo de la publication).
+    // Le texte d'une annonce (« prix sur demande », « n'est pas disponible le dimanche »…) ou les textes internes de Facebook
+    // ne suffisent plus à classer une publication comme privée.
+    const page = html.slice(0, 400000);
+    const contenu = /scontent[\w.-]*\.fbcdn\.net|video[\w.-]*\.fbcdn\.net|"playable_url|userContent|data-ft=/i.test(page);
+    if (FB_REFUS.test(page) && !contenu) return { ...res, prive: true };
     if (html.length < 300) return res;
     return { ...res, embed: src };
   } catch { return res; }

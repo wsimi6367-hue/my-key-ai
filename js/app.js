@@ -658,7 +658,7 @@ document.addEventListener("visibilitychange", pauseAllCards); // appli en arriè
 const fbSeen = window.IntersectionObserver ? new IntersectionObserver((entries) => {
   for (const e of entries) if (e.isIntersecting) { fbSeen.unobserve(e.target); e.target._fbGo?.(); }
 }, { rootMargin: "200px 400px" }) : null;
-function fbEmbed(card, href) {
+function fbEmbed(card, href, sur = false) {
   card._fbHref = href;
   const ph = card.querySelector(".ph");
   const video = /\/(reel|reels|videos|watch)\b|\/share\/(v|r)\//i.test(href) || /fb\.watch/i.test(href);
@@ -686,11 +686,13 @@ function fbEmbed(card, href) {
       const ready = f && getComputedStyle(f).visibility !== "hidden" && el.getAttribute("fb-xfbml-state") === "rendered" && h >= FB_MIN_H;
       // Hauteur stable sur deux mesures (Facebook ajuste la taille en plusieurs fois) avant de décider.
       if (ready && h === lastH) {
-        if (h >= FB_ERR_MIN && h <= FB_ERR_MAX) { wrap.remove(); return; } // cadre « plus disponible » → affiche My Key
+        // Cadre « plus disponible » → affiche My Key. Si le serveur a déjà vu le contenu de la publication (sur), on l'affiche
+        // quelle que soit sa hauteur (annonce courte, « prix sur demande »…).
+        if (!sur && h >= FB_ERR_MIN && h <= FB_ERR_MAX) { wrap.remove(); return; }
         wrap.classList.add("on"); card.classList.add("embed"); return;
       }
       lastH = ready ? h : -1;
-      if (Date.now() - t0 > 12000) { wrap.remove(); return; } // refusé ou trop long : affiche My Key
+      if (Date.now() - t0 > 20000) { wrap.remove(); return; } // refusé ou trop long (20 s : réseau mobile lent) : affiche My Key
       setTimeout(check, 400);
     };
     setTimeout(check, 600);
@@ -708,7 +710,7 @@ async function previewImage(card) {
   const data = await fetchPreview(url);
   card.classList.remove("loading");
   // Facebook : privée ou groupe (sûr) → l'affiche My Key reste ; sinon le téléphone essaie le lecteur officiel.
-  if (isMeta(url)) { if (!data?.prive) fbEmbed(card, safeUrl(data?.href) || url); return; }
+  if (isMeta(url)) { if (!data?.prive) fbEmbed(card, safeUrl(data?.href) || url, !!data?.embed); return; }
   const src = data && safeUrl(data.image);
   if (!src) {
     if (data?.site) card.querySelector(".ph-fallback .dom").textContent = data.site;
