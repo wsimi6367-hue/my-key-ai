@@ -73,7 +73,7 @@ Langue de l'interface et des réponses : français. Devise : FCFA (XOF).
   lecture seule, cache 5 min) et trie sans IA : type, pièces, lieu (référentiel `CLIENTS_GEO_` tiré de `js/geo.js` + lieux écrits par les clients ; une commune couvre ses quartiers),
   location / achat, budget (prix du bien de l'agent : budget du client ≥ 90 % du prix), du plus récent au plus ancien ; 10 par défaut, 50 max, « encore » écarte les déjà montrés.
   ACCÈS RÉSERVÉ (noms et numéros de particuliers) : l'appli envoie le jeton Firebase (`getIdToken()` dans `js/auth.js`, seulement pour ces demandes) ; le script le vérifie
-  (`accounts:lookup` de Firebase) et le compare à la propriété `CLIENTS_ACCES` (e-mails ou numéros des comptes autorisés, « * » = tous les comptes connectés ; vide = personne).
+  (`accounts:lookup` de Firebase) et le compare à la propriété `CLIENTS_ACCES` (e-mails ou numéros des comptes autorisés, « * » = tous les comptes connectés ; propriété absente = « * », choix du propriétaire du 25/12/2026).
   Réponse `{ reply, listings: [], clients: [{id, date, nom, type, lieu, budget, contact, tel, lien, texte, correspond}], total, source: "clients" }` ;
   fiches en carrousel (`addClientCards` / `clientCard` dans `js/app.js`, styles « Fiches clients » en fin de `css/styles.css`) : boutons WhatsApp / Appeler si numéro, sinon contact Facebook.
   Essai dans l'éditeur : `essaiClients()`.

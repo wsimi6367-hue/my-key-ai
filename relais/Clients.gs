@@ -8,7 +8,7 @@
 // par le propriétaire peuvent les voir (connexion vérifiée auprès de Firebase).
 // Propriétés du script (Paramètres du projet > Propriétés du script) :
 //   CLIENTS_ACCES    : identifiants autorisés, séparés par des virgules (e-mails ou numéros de téléphone des comptes),
-//                      ou « * » pour tous les comptes connectés. Vide = personne.
+//                      ou « * » pour tous les comptes connectés. Propriété absente = « * » (choix du propriétaire, 25/12/2026).
 //   CLIENTS_SHEET_ID : facultatif (défaut : le Sheet « client des bien immobilier »).
 
 var CLIENTS_SHEET_ID = '1s7Ag0wcS65namWpxoZDJkyw3yVMFAlleGvnJ_5mV75o';
@@ -54,7 +54,9 @@ function compteAutorise_(idToken) {
       cache.put(cle, email, 600);
     } catch (err) { return { ok: false, raison: 'connexion' }; }
   }
-  var liste = String(PropertiesService.getScriptProperties().getProperty('CLIENTS_ACCES') || '').split(/[,;\s]+/).filter(String);
+  // Choix du propriétaire (25/12/2026) : tous les comptes connectés. Propriété absente = « * » ; pour restreindre, mettre des e-mails / numéros.
+  var regle = PropertiesService.getScriptProperties().getProperty('CLIENTS_ACCES');
+  var liste = String(regle == null ? '*' : regle).split(/[,;\s]+/).filter(String);
   var tel = (email.match(/^(\d+)@tel\.mykeyai\.app$/) || [])[1] || '';
   var autorise = liste.some(function (x) {
     if (x === '*') return true;
