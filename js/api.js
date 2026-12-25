@@ -33,11 +33,11 @@ async function post(url, body, { simple, signal }) {
   });
 }
 
-export async function askAssistant({ sessionId, message, history, profile }) {
+export async function askAssistant({ sessionId, message, history, profile, idToken }) {
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     throw fail("Vous semblez hors ligne. Vérifiez votre connexion internet puis réessayez.");
   }
-  const body = JSON.stringify({ sessionId, message, history, ...(profile ? { profile } : {}) });
+  const body = JSON.stringify({ sessionId, message, history, ...(profile ? { profile } : {}), ...(idToken ? { idToken } : {}) });
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), CONFIG.chatTimeoutMs);
   const tries = [];

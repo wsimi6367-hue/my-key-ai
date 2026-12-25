@@ -3,7 +3,7 @@ import { GEO } from "./geo.js";
 import { ICONS, TYPE_ICON } from "./icons.js";
 import { PLACES, norm } from "./search.js";
 import { askAssistant, newSessionId } from "./api.js";
-import { authEnabled, watchUser, signUp, signIn, signOutUser, resetPassword, saveConversation, listConversations, getConversation, deleteConversation, deleteAccount } from "./auth.js";
+import { authEnabled, watchUser, signUp, signIn, signOutUser, resetPassword, saveConversation, listConversations, getConversation, deleteConversation, deleteAccount, getIdToken } from "./auth.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -722,11 +722,69 @@ async function previewImage(card) {
   img.onload = () => card.querySelector(".ph").appendChild(img);
   img.src = src;
 }
+/* ---------- Clients qui cherchent un bien (réservé aux agents autorisés) ----------
+   Fiches renvoyées par le relais (relais/Clients.gs) d'après le Sheet « client des bien immobilier ». */
+const CLIENT_WORDS = /\b(clients|clientes|locataires|acheteurs|acquereurs|prospects|demandeurs)\b|\b\d{1,2}\s+(\w+\s+)?(clients?|locataires?|acheteurs?|prospects?)\b|\b(clients?|locataires?|acheteurs?|preneurs?)\s+(pour|interess)|\bpersonnes?\s+qui\s+(cherch|recherch|veu)/;
+function wantsClients(text) {
+  const t = norm(text);
+  if (CLIENT_WORDS.test(t)) return true;
+  const last = [...state.messages].reverse().find((m) => m.role === "assistant");
+  return !!last?.clients?.length && /\b(encore|autres?|suivant|suite|plus)\b/.test(t);
+}
+function agoText(s) {
+  const m = String(s || "").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (!m) return "";
+  const d = Math.floor((Date.now() - new Date(+m[3], +m[2] - 1, +m[1]).getTime()) / 864e5);
+  return d <= 0 ? "aujourd'hui" : d === 1 ? "hier" : d < 31 ? `il y a ${d} jours` : `le ${m[1]}/${m[2]}/${m[3]}`;
+}
+function clientCard(c) {
+  const tel = /^\d{11,15}$/.test(c.tel || "") ? c.tel : "";
+  const wa = encodeURIComponent(`Bonjour ${c.nom && !/anonyme/i.test(c.nom) ? c.nom.replace(/\s*\(.*\)$/, "") : ""}, j'ai vu votre recherche (${c.type || "bien"}${c.lieu ? `, ${c.lieu}` : ""}). J'ai peut-être ce qu'il vous faut. Je vous contacte via My Key AI.`.replace(/\s+,/g, ","));
+  const url = safeUrl(c.lien);
+  const tag = c.correspond === "exact" ? "Correspond" : c.correspond === "proche" ? "Approchant" : "À confirmer";
+  return `
+  <article class="post client">
+    <header class="who">
+      <span class="avatar" aria-hidden="true">${esc(initials(c.nom || "Client"))}</span>
+      <span class="names"><b>${esc(c.nom || "Client")}</b><small>${esc([agoText(c.date), url ? "" : c.lien].filter(Boolean).join(" · "))}</small></span>
+    </header>
+    <div class="cl-body">
+      <span class="cl-tag cl-${esc(c.correspond || "exact").replace(/\s/g, "-")}">${esc(tag)}</span>
+      <p class="cl-type">${esc(c.type || "Bien recherché")}</p>
+      ${c.lieu ? `<p class="cl-line"><b>Lieu</b> ${esc(c.lieu)}</p>` : ""}
+      <p class="cl-line"><b>Budget</b> ${esc(c.budget || "non précisé")}</p>
+      ${c.texte ? `<p class="cl-text">« ${esc(c.texte)} »</p>` : ""}
+    </div>
+    <footer class="cl-actions">
+      ${tel ? `<a class="cl-btn wa" href="https://wa.me/${tel}?text=${wa}" target="_blank" rel="noopener">${WA_ICON}<span>WhatsApp</span></a><a class="cl-btn" href="tel:+${tel}">Appeler</a>`
+            : `<span class="cl-contact">${esc(c.contact || "Contact sur Facebook")}</span>`}
+      ${url ? `<a class="cl-btn" href="${esc(url)}" target="_blank" rel="noopener">Voir le poste</a>` : ""}
+    </footer>
+  </article>`;
+}
+function addClientCards(clients, root = $("#chat")) {
+  const wrap = document.createElement("div");
+  wrap.className = "carousel clients";
+  wrap.innerHTML = `<div class="track">${clients.map(clientCard).join("")}</div>
+    <button class="nav prev" type="button" aria-label="Clients précédents" hidden>‹</button>
+    <button class="nav next" type="button" aria-label="Clients suivants" hidden>›</button>`;
+  const track = wrap.querySelector(".track");
+  const prev = wrap.querySelector(".prev"), next = wrap.querySelector(".next");
+  const update = () => { prev.hidden = track.scrollLeft < 8; next.hidden = track.scrollLeft + track.clientWidth >= track.scrollWidth - 8; };
+  const step = () => (track.querySelector(".post")?.offsetWidth || 260) + 12;
+  prev.addEventListener("click", () => track.scrollBy({ left: -step(), behavior: "smooth" }));
+  next.addEventListener("click", () => track.scrollBy({ left: step(), behavior: "smooth" }));
+  track.addEventListener("scroll", update, { passive: true });
+  root.appendChild(wrap);
+  requestAnimationFrame(update);
+  scrollChat();
+}
 function renderHistory() {
   $("#chat").innerHTML = "";
   showConversationStarted(state.messages.length > 0);
   for (const m of state.messages) {
     if (m.listings?.length) addCards(m.listings); // carrousel au-dessus, texte de l'agent en dessous
+    if (m.clients?.length) addClientCards(m.clients);
     addMsg(esc(m.content), m.role === "user" ? "user" : "bot");
   }
 }
@@ -738,6 +796,7 @@ function historyForApi() {
     content: m.listings?.length
       ? `${m.content} [biens proposés : ${m.listings.slice(0, 8).map((b) => `${b.id} ${b.titre} ${fmtPrice(b)}`).join(" ; ")}`
         + (m.listings.length > 8 ? ` ; et aussi : ${m.listings.slice(8).map((b) => b.id).join(", ")}` : "") + "]"
+      : m.clients?.length ? `${m.content} [clients proposés : ${m.clients.map((c) => c.id).join(", ")}]` // pour « encore » (aucun nom ni numéro renvoyé)
       : m.content,
   }));
 }
@@ -754,12 +813,16 @@ async function answer(text) {
   const typing = addMsg("<span></span><span></span><span></span>", "bot typing");
   typing.setAttribute("aria-label", "My Key AI écrit…");
   try {
-    const data = await askAssistant({ sessionId: state.sessionId, message: text, history, profile: profileForApi() });
+    // Recherche de clients (« donne-moi 10 clients qui cherchent… ») : le compte connecté est vérifié par le relais.
+    const idToken = state.user && wantsClients(text) ? await getIdToken() : null;
+    const data = await askAssistant({ sessionId: state.sessionId, message: text, history, profile: profileForApi(), idToken });
     typing.remove();
     const listings = Array.isArray(data.listings) ? data.listings : [];
-    state.messages.push({ role: "assistant", content: data.reply, listings });
+    const clients = Array.isArray(data.clients) ? data.clients : [];
+    state.messages.push({ role: "assistant", content: data.reply, listings, ...(clients.length ? { clients } : {}) });
     persist();
     if (listings.length) addCards(listings); // carrousel au-dessus, texte de l'agent en dessous
+    if (clients.length) addClientCards(clients);
     addMsg(esc(data.reply), "bot");
     speak(data.reply);
   } catch (err) {

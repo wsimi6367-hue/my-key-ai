@@ -483,3 +483,27 @@ body.viewer-open { overflow: hidden; }
 .hero.with-news p { margin: 6px 0 2px; font-size: 14px; }
 .hero.with-news h1 { font-size: 19px; }
 .hero.with-news .news { margin-top: 14px; }
+
+/* ---------- Fiches « clients qui cherchent un bien » (réservé aux agents autorisés) ---------- */
+.post.client { display: flex; flex-direction: column; gap: 10px; }
+.post.client .names small { color: #9a9a9a; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.post.client .cl-body { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.post.client .cl-tag { align-self: flex-start; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+  color: #5bea5b; background: rgba(91,234,91,.1); border: 1px solid rgba(91,234,91,.35); }
+.post.client .cl-tag.cl-a-confirmer, .post.client .cl-tag.cl-proche { color: #e8c35a; background: rgba(232,195,90,.1); border-color: rgba(232,195,90,.35); }
+.post.client .cl-type { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.25; }
+.post.client .cl-line { margin: 0; font-size: 13.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.post.client .cl-line b { color: #9a9a9a; font-weight: 600; margin-right: 4px; }
+.post.client .cl-text { margin: 2px 0 0; font-size: 13px; line-height: 1.4; color: #cfcfcf; font-style: italic;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.post.client .cl-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.post.client .cl-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
+  color: inherit; text-decoration: none; background: #1d1d1d; border: 1px solid #2a2a2a; }
+.post.client .cl-btn.wa { background: #25d366; border-color: #25d366; color: #fff; }
+.post.client .cl-btn svg { width: 16px; height: 16px; }
+.post.client .cl-contact { font-size: 12.5px; color: #9a9a9a; line-height: 1.35; }
+:root[data-theme="light"] .post.client .names small, :root[data-theme="light"] .post.client .cl-line b, :root[data-theme="light"] .post.client .cl-contact { color: #666; }
+:root[data-theme="light"] .post.client .cl-text { color: #333; }
+:root[data-theme="light"] .post.client .cl-btn { background: #fff; border-color: #d9d9d9; }
+:root[data-theme="light"] .post.client .cl-btn.wa { background: #1faa52; border-color: #1faa52; color: #fff; }
+:root[data-theme="light"] .post.client .cl-tag { color: #008a3c; background: rgba(0,138,60,.08); border-color: rgba(0,138,60,.3); }

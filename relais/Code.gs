@@ -69,6 +69,8 @@ function relaisN8n_(body) {
 function repondre_(input) {
   var g = guardAndPrepare_(input);
   if (g.blocked) return { reply: g.reply, listings: [] };
+  // « Donne-moi 10 clients qui cherchent un studio à Angré » : recherche dans le Sheet des clients (Clients.gs), réservée aux comptes autorisés.
+  if (estDemandeClients_(g.message, g.transcript)) return chercherClients_(input, g);
   var lu = lireBiens_();
   var sheet = recoverPhones_(lu.sheet, lu.phones);
   var catalogue = buildCatalog_(sheet);

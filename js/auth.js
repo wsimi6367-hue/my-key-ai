@@ -167,3 +167,10 @@ export async function deleteAccount(password) {
     await A.deleteUser(user);
   } catch (e) { throw wrap(e); }
 }
+
+// Jeton de connexion (Firebase) : envoyé au relais Apps Script seulement pour la recherche de clients,
+// qui vérifie le compte auprès de Firebase et la liste des comptes autorisés.
+export async function getIdToken() {
+  if (!authEnabled()) return null;
+  try { const { auth } = await load(); return auth.currentUser ? await auth.currentUser.getIdToken() : null; } catch { return null; }
+}
