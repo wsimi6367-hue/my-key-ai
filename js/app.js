@@ -738,29 +738,50 @@ function agoText(s) {
   return d <= 0 ? "aujourd'hui" : d === 1 ? "hier" : d < 31 ? `il y a ${d} jours` : `le ${m[1]}/${m[2]}/${m[3]}`;
 }
 const fmtTel = (d) => (d.startsWith("225") && d.length === 13 ? `+225 ${d.slice(3).replace(/(\d{2})(?=\d)/g, "$1 ")}` : `+${d}`);
+// Carte client simple (demande du propriétaire, 26/12/2026) : une phrase claire, le numéro s'il existe, et des boutons.
+const FEM = /^(chambre|maison|villa|colocation|coloc|baraque|grande?|petite?|residence|cour)\b/i;
+function clientPhrase(c) {
+  let type = String(c.type || "un bien").replace(/\s*\(.*?\)\s*/g, " ").replace(/\s+/g, " ").trim();
+  const achat = /^achat\b/i.test(type);
+  type = type.replace(/^achat\s+(de\s+)?/i, "").trim();
+  type = type.charAt(0).toLowerCase() + type.slice(1);
+  if (!/^(un|une|des|le|la)\b/i.test(type)) type = (FEM.test(norm(type)) ? "une " : "un ") + type;
+  let lieu = String(c.lieu || "").replace(/\s*\(.*?\)\s*/g, " ").replace(/\s+/g, " ").trim();
+  if (/^a preciser/i.test(norm(lieu))) lieu = "";
+  return `${achat ? "Cette personne veut acheter" : "Cette personne cherche"} ${type}${lieu ? ` à ${lieu}` : ""}, comme vous l'avez demandé.`;
+}
+// Bouton vers la plateforme : lien direct si le Sheet en contient un, sinon le groupe ou le profil Facebook.
+function clientSource(c) {
+  const src = String(c.lien || ""), url = safeUrl(src);
+  const plat = /tiktok/i.test(src) ? "TikTok" : /instagram/i.test(src) ? "Instagram" : /whatsapp|wa\.me/i.test(src) ? "WhatsApp"
+    : /facebook|fb\b|groupe fb/i.test(src + " " + (c.contact || "")) ? "Facebook" : "";
+  if (url) return { href: url, label: plat ? `Voir sur ${plat}` : "Voir la demande" };
+  const groupe = (src.match(/groupe\s*fb\s*:\s*(.+)$/i) || [])[1];
+  if (groupe) return { href: `https://www.facebook.com/search/groups/?q=${encodeURIComponent(groupe.replace(/\s*\(\+.*?\)\s*$/, "").trim())}`, label: "Voir sur Facebook" };
+  const nom = String(c.nom || "").replace(/\s*\(.*?\)\s*/g, " ").trim();
+  if (plat === "Facebook" && nom && !/anonyme/i.test(nom)) return { href: `https://www.facebook.com/search/people/?q=${encodeURIComponent(nom)}`, label: "Voir sur Facebook" };
+  if (plat === "Facebook") return { href: "https://www.facebook.com/", label: "Voir sur Facebook" };
+  return null;
+}
 function clientCard(c) {
   const tel = /^\d{11,15}$/.test(c.tel || "") ? c.tel : "";
-  const wa = encodeURIComponent(`Bonjour ${c.nom && !/anonyme/i.test(c.nom) ? c.nom.replace(/\s*\(.*\)$/, "") : ""}, j'ai vu votre recherche (${c.type || "bien"}${c.lieu ? `, ${c.lieu}` : ""}). J'ai peut-être ce qu'il vous faut. Je vous contacte via My Key AI.`.replace(/\s+,/g, ","));
-  const url = safeUrl(c.lien);
-  const tag = c.correspond === "exact" ? "Correspond" : c.correspond === "proche" ? "Approchant" : "À confirmer";
+  const nom = String(c.nom || "Client").replace(/\s*\(.*?\)\s*/g, " ").trim() || "Client";
+  const anonyme = /anonyme/i.test(nom);
+  const wa = encodeURIComponent(`Bonjour${anonyme ? "" : " " + nom}, j'ai vu votre recherche (${c.type || "bien"}${c.lieu ? `, ${c.lieu}` : ""}). J'ai peut-être ce qu'il vous faut.`);
+  const srcBtn = clientSource(c);
   return `
   <article class="post client">
     <header class="who">
-      <span class="avatar" aria-hidden="true">${esc(initials(c.nom || "Client"))}</span>
-      <span class="names"><b>${esc(c.nom || "Client")}</b><small>${esc([agoText(c.date), url ? "" : c.lien].filter(Boolean).join(" · "))}</small></span>
+      <span class="avatar" aria-hidden="true">${esc(initials(nom))}</span>
+      <span class="names"><b>${esc(anonyme ? "Personne anonyme" : nom)}</b><small>${esc(agoText(c.date) || "")}</small></span>
     </header>
-    <div class="cl-body">
-      <span class="cl-tag cl-${esc(c.correspond || "exact").replace(/\s/g, "-")}">${esc(tag)}</span>
-      <p class="cl-type">${esc(c.type || "Bien recherché")}</p>
-      ${c.lieu ? `<p class="cl-line"><b>Lieu</b> ${esc(c.lieu)}</p>` : ""}
-      <p class="cl-line"><b>Budget</b> ${esc(c.budget || "non précisé")}</p>
-      ${tel ? `<p class="cl-line cl-tel"><b>Téléphone</b> <a href="tel:+${tel}">${esc(fmtTel(tel))}</a></p>` : ""}
-      ${c.texte ? `<p class="cl-text">« ${esc(c.texte)} »</p>` : ""}
-    </div>
+    <p class="cl-msg">${esc(clientPhrase(c))}</p>
+    ${c.budget ? `<p class="cl-budget">Budget : <b>${esc(c.budget)}</b></p>` : ""}
+    ${tel ? `<a class="cl-tel" href="tel:+${tel}">${esc(fmtTel(tel))}</a>` : ""}
     <footer class="cl-actions">
-      ${tel ? `<a class="cl-btn wa" href="https://wa.me/${tel}?text=${wa}" target="_blank" rel="noopener">${WA_ICON}<span>WhatsApp</span></a><a class="cl-btn" href="tel:+${tel}">Appeler</a>`
-            : `<span class="cl-contact">${esc(c.contact || "Contact sur Facebook")}</span>`}
-      ${url ? `<a class="cl-btn" href="${esc(url)}" target="_blank" rel="noopener">Voir le poste</a>` : ""}
+      ${tel ? `<a class="cl-btn wa" href="https://wa.me/${tel}?text=${wa}" target="_blank" rel="noopener">${WA_ICON}<span>WhatsApp</span></a>
+               <a class="cl-btn call" href="tel:+${tel}">Appeler</a>` : ""}
+      ${srcBtn ? `<a class="cl-btn src" href="${esc(srcBtn.href)}" target="_blank" rel="noopener">${esc(srcBtn.label)}</a>` : ""}
     </footer>
   </article>`;
 }
@@ -821,6 +842,11 @@ async function answer(text) {
     typing.remove();
     const listings = Array.isArray(data.listings) ? data.listings : [];
     const clients = Array.isArray(data.clients) ? data.clients : [];
+    if (clients.length) { // message court et direct au-dessus des fiches clients
+      const n = clients.length, reste = Math.max(0, (data.total || n) - n);
+      data.reply = `Voici ${n > 1 ? `les ${n} clients` : "le client"} demandé${n > 1 ? "s" : ""}. Contactez-${n > 1 ? "les" : "le"} directement depuis ${n > 1 ? "leur" : "sa"} fiche.`
+        + (reste ? ` Il en reste ${reste} : écrivez « encore ».` : "");
+    }
     state.messages.push({ role: "assistant", content: data.reply, listings, ...(clients.length ? { clients } : {}) });
     persist();
     if (listings.length) addCards(listings); // carrousel au-dessus, texte de l'agent en dessous

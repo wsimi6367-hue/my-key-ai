@@ -522,3 +522,18 @@ body.viewer-open { overflow: hidden; }
 .profil-set select { padding: 8px 10px; border-radius: 10px; background: #1d1d1d; color: inherit; border: 1px solid #2a2a2a; font: inherit; }
 :root[data-theme="light"] .profil-choice { border-color: #d9d9d9; }
 :root[data-theme="light"] .profil-set select { background: #fff; border-color: #d9d9d9; }
+
+/* Fiches clients simplifiées (26/12/2026) */
+.post.client { gap: 12px; }
+.post.client .cl-msg { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.35; }
+.post.client .cl-budget { margin: -4px 0 0; font-size: 13.5px; color: #9a9a9a; }
+.post.client .cl-budget b { color: inherit; font-weight: 600; color: #e6e6e6; }
+.post.client a.cl-tel { font-size: 20px; font-weight: 800; color: #5bea5b; text-decoration: none; letter-spacing: .3px; }
+.post.client .cl-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; }
+.post.client .cl-btn { justify-content: center; padding: 10px 8px; font-size: 14px; white-space: nowrap; min-width: 0; }
+.post.client .cl-btn.src { grid-column: 1 / -1; background: #1877f2; border-color: #1877f2; color: #fff; }
+:root[data-theme="light"] .post.client .cl-budget b { color: #222; }
+:root[data-theme="light"] .post.client a.cl-tel { color: #008a3c; }
+:root[data-theme="light"] .post.client .cl-btn.src { background: #1877f2; border-color: #1877f2; color: #fff; }
+.post.client .cl-btn.wa { width: auto; height: auto; border-radius: 999px; display: inline-flex; place-items: initial; }
+.post.client .cl-btn.wa svg { width: 18px; height: 18px; }

@@ -78,7 +78,10 @@ Langue de l'interface et des réponses : français. Devise : FCFA (XOF).
   L'appli envoie le jeton Firebase (`getIdToken()`, seulement pour ces demandes) ; le script vérifie le compte (`accounts:lookup`) puis lit `profil` dans Firestore (REST, avec le jeton de l'utilisateur).
   `CLIENTS_ACCES` (facultatif) : comptes autorisés EN PLUS des agents. Réponse « Voici les N clients demandés… », numéro affiché sur chaque fiche quand il est dans le Sheet.
   Réponse `{ reply, listings: [], clients: [{id, date, nom, type, lieu, budget, contact, tel, lien, texte, correspond}], total, source: "clients" }` ;
-  fiches en carrousel (`addClientCards` / `clientCard` dans `js/app.js`, styles « Fiches clients » en fin de `css/styles.css`) : boutons WhatsApp / Appeler si numéro, sinon contact Facebook.
+  fiches en carrousel (`addClientCards` / `clientCard` dans `js/app.js`, styles « Fiches clients » en fin de `css/styles.css`), version simple voulue par le propriétaire (26/12/2026) :
+  une phrase « Cette personne cherche un studio à Angré, comme vous l'avez demandé. » (`clientPhrase`), le budget, le numéro en grand s'il existe + WhatsApp / Appeler,
+  et un bouton « Voir sur Facebook / TikTok… » (`clientSource`) : lien direct si la colonne « Lien du poste » contient une adresse http, sinon recherche du groupe Facebook (« Groupe FB : … »)
+  ou du profil. Le message du chat est remplacé côté appli par « Voici les N clients demandés. Contactez-les directement depuis leur fiche. »
   Essai dans l'éditeur : `essaiClients()`.
 - Mémoire : la conversation et le `sessionId` sont gardés dans `localStorage` (l'appli fonctionne aussi sans).
 - PWA : `manifest.webmanifest`, `sw.js` (coquille en cache, réseau d'abord, le chat n'est jamais mis en cache),
