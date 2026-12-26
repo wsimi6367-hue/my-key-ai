@@ -144,6 +144,12 @@
         <label>Nom<input name="nom" autocomplete="family-name" required></label>
       </div>
       <label>E-mail ou téléphone<input name="identifiant" autocomplete="username" inputmode="email" placeholder="exemple@mail.com ou 07 00 00 00 00" required></label>
+      <fieldset class="profil-choice">
+        <legend>Vous êtes</legend>
+        <label><input type="radio" name="profil" value="client" required> Client : je cherche un bien</label>
+        <label><input type="radio" name="profil" value="proprietaire"> Propriétaire : je loue ou vends mon bien</label>
+        <label><input type="radio" name="profil" value="agent"> Agent immobilier <small>(accès à la recherche de clients)</small></label>
+      </fieldset>
       <label>Commune où vous cherchez<select name="commune" id="signup-commune"><option value="">Je ne sais pas encore</option></select></label>
       <label>Mot de passe (6 caractères minimum)<input name="password" type="password" autocomplete="new-password" minlength="6" required></label>
       <label>Confirmez le mot de passe<input name="password2" type="password" autocomplete="new-password" minlength="6" required></label>

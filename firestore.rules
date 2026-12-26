@@ -4,7 +4,11 @@ service cloud.firestore {
     // Chaque utilisateur ne peut lire et modifier que sa propre fiche.
     match /users/{uid} {
       // Suppression permise au titulaire (bouton « Supprimer mon compte »).
-      allow read, create, update, delete: if request.auth != null && request.auth.uid == uid;
+      allow read, create, delete: if request.auth != null && request.auth.uid == uid;
+      // Le type de compte (« profil » : client, proprietaire, agent) se choisit une seule fois : il ne peut plus être changé ensuite
+      // (l'accès « agent » ouvre la recherche de clients, fonction premium).
+      allow update: if request.auth != null && request.auth.uid == uid
+        && (!('profil' in resource.data) || request.resource.data.profil == resource.data.profil);
 
       // Ses conversations : lecture, écriture et suppression par lui seul.
       match /conversations/{convId} {

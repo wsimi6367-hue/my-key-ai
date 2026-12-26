@@ -4,14 +4,14 @@
 // Quartier / Ville, Budget, Contact, Lien du poste, Texte du poste). Lecture seule : rien n'est jamais écrit dans ce Sheet.
 // Recherche faite par le système (sans Gemini, donc sans quota).
 //
-// ACCÈS RÉSERVÉ : ces fiches contiennent des noms et des numéros de particuliers. Seuls les comptes My Key AI autorisés
-// par le propriétaire peuvent les voir (connexion vérifiée auprès de Firebase).
+// FONCTION PREMIUM : réservée aux comptes « Agent immobilier » (connexion et type de compte vérifiés auprès de Firebase).
+// Sans compte, ou avec un compte « Client » / « Propriétaire » : pas d'accès. Les fiches contiennent des noms et des numéros de particuliers.
 // Propriétés du script (Paramètres du projet > Propriétés du script) :
-//   CLIENTS_ACCES    : identifiants autorisés, séparés par des virgules (e-mails ou numéros de téléphone des comptes),
-//                      ou « * » pour tous les comptes connectés. Propriété absente = « * » (choix du propriétaire, 25/12/2026).
+//   CLIENTS_ACCES    : facultatif, comptes autorisés EN PLUS des agents (e-mails ou numéros, séparés par des virgules ; « * » = tous les comptes).
 //   CLIENTS_SHEET_ID : facultatif (défaut : le Sheet « client des bien immobilier »).
 
 var CLIENTS_SHEET_ID = '1s7Ag0wcS65namWpxoZDJkyw3yVMFAlleGvnJ_5mV75o';
+var FIREBASE_PROJECT = 'my-key-ai';
 var FIREBASE_WEB_KEY = 'AIzaSyAVWCSX9Khw3TwkKfiBMkklNWdxX3QtGB4'; // clé publique du projet Firebase (la même que dans js/firebase-config.js, pas secrète)
 var CLIENTS_GEO_ = {"cocody":["cocody centre","ambassades","danga","cite des arts","blockhaus","mermoz","saint jean","cocody village","cite universitaire","deux plateaux","vallon","rue des jardins","aghien","sideci","latrille","les perles","dokui","angre","angre chateau","angre 7e tranche","angre 8e tranche","angre 9e tranche","angre djibi","angre les oscars","angre star","angre cite latrille (manguiers)","angre cnps","angre petro ivoire","riviera","riviera 1","riviera 2","riviera 3","riviera 4","riviera golf","riviera m badon","riviera bonoumin","riviera attoban","riviera allabra","riviera triangle","riviera anono","riviera palmeraie","palmeraie extension","beverly hills","faya","riviera faya","genie 2000","cite sir","abatta","akouedo","est cocody","m pouto","djorogobite 1","djorogobite 2","sicogi esperance","anono village","bonoumin village"],"abobo":["abobo centre","abobo gare","abobo mairie","abobo baoule","abobo te","samake","kennedy","habitat","sogefiha","belleville","abobo nord","pk 18","n dotre","akeikoi","anonkoua koute","clouetcha","agbekoi","biabou","abobo sud / est","avocatier","sagbe","plateau dokui","abobo derriere rail","abobo banco"],"adjame":["adjame village","williamsville","220 logements","liberte","bracodi","mairie","paillet","dallas","renault","habitat extension","fraternite","mirador"],"attecoube":["attecoube centre","locodjro","abobo doume","sante","agban","boribana","jerusalem","mossikro","sebroko","cite fairmont"],"koumassi":["koumassi centre","remblais","grand campement","divo","sicogi","prodomo","soweto","aklomiabla","cite inchallah","zone industrielle"],"marcory":["zone 4","bietry","marcory residentiel","anoumabo","remblais","hibiscus","sans fil","champroux","konan raphael","marcory centre"],"plateau":["plateau centre","cite administrative","indenie","plateau corniche / lagune"],"port bouet":["port bouet centre","vridi","vridi cite","gonzagueville","jean folly","derriere wharf","adjouffou","anani","aeroport","phare","abouabou","zimbabwe"],"treichville":["treichville centre (avenues)","biafra","arras","belleville","zone 2","zone 3","habitat","sicogi"],"yopougon":["yopougon attie","sicogi","andokoi","yopougon gare","selmer","wassakara","banco nord","gfci","sopim","nouveau quartier","banco ii","millionnaire","banco sud","toits rouges","petit toit rouge","sideci","quartier maroc","siporex","koute","koute village","camp militaire","sogefiha koute","ananeraie","zone industrielle","gesco","koweit","hopital","mamie adjoua","mamie faitai","phenix","niangon nord","port bouet 2","niangon sud a gauche","azito","beago","niangon sud","niangon sud a droite","niangon sud sicogi","niangon lokoa","cite verte","lievre rouge","niangon adjame","adiopodoume"],"anyama":["anyama centre","anyama ebrie","anyama adjame","belleville","thomasset","attinguie","ahoue"],"bingerville":["bingerville centre","akandje","feh kesse","gbagba","adjame bingerville","sante","eloka","cite green city"],"songon":["songon agban","songon kassemble","songon m brathe","songon dagbe","songon te","songon village"],"brofodoume":["brofodoume centre"],"grand bassam":["quartier france","imperial","moossou","azuretti","mondoukou","centre ville"],"assinie":["assinie mafia","assinie france","assouinde","centre ville"],"bonoua":["centre ville"],"jacqueville":["centre ville"],"dabou":["centre ville"],"sikensi":["centre ville"],"yamoussoukro":["habitat","morofe","dioulabougou","n zuessy","assabou","kokrenou","220 logements","millionnaire","centre ville"],"fresco":["centre ville"],"sassandra":["centre ville"],"san pedro":["bardot","seweke","balmer","centre ville"],"bouake":["commerce","koko","air france","belleville","dar es salam","kennedy","nimbo","ahougnansou","centre ville"],"korhogo":["centre ville"]};
 
@@ -38,33 +38,45 @@ function clNorm_(v) {
 }
 
 // ---------- Vérification du compte (jeton Firebase) et autorisation ----------
+// Fonction PREMIUM réservée aux comptes « Agent immobilier » (choix du propriétaire, 26/12/2026) :
+// sans compte, ou avec un compte « Client » ou « Propriétaire », pas d'accès.
+// Le type de compte est le champ « profil » de la fiche Firestore users/{uid} ; il est lu avec le jeton de l'utilisateur
+// (règles Firestore : chacun ne lit que sa propre fiche), donc sans aucune clé secrète.
+// CLIENTS_ACCES (facultatif) : comptes autorisés EN PLUS des agents (e-mails ou numéros, séparés par des virgules).
 function compteAutorise_(idToken) {
   if (!idToken || String(idToken).length < 100) return { ok: false, raison: 'connexion' };
   var cache = CacheService.getScriptCache();
-  var cle = 'tok_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(idToken))).slice(0, 40);
-  var email = cache.get(cle);
-  if (!email) {
+  var cle = 'acc_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(idToken))).slice(0, 40);
+  var hit = cache.get(cle);
+  var info = hit ? JSON.parse(hit) : null;
+  if (!info) {
     try {
       var res = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_WEB_KEY,
         { method: 'post', contentType: 'application/json', payload: JSON.stringify({ idToken: String(idToken) }), muteHttpExceptions: true });
       if (res.getResponseCode() !== 200) return { ok: false, raison: 'connexion' };
       var u = (JSON.parse(res.getContentText()).users || [])[0];
-      email = u && u.email ? String(u.email).toLowerCase() : '';
-      if (!email) return { ok: false, raison: 'connexion' };
-      cache.put(cle, email, 600);
+      if (!u || !u.localId) return { ok: false, raison: 'connexion' };
+      var fiche = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + FIREBASE_PROJECT + '/databases/(default)/documents/users/' + encodeURIComponent(u.localId),
+        { headers: { Authorization: 'Bearer ' + String(idToken) }, muteHttpExceptions: true });
+      var profil = '';
+      if (fiche.getResponseCode() === 200) {
+        var f = JSON.parse(fiche.getContentText()).fields || {};
+        profil = f.profil && f.profil.stringValue ? String(f.profil.stringValue) : '';
+      }
+      info = { email: String(u.email || '').toLowerCase(), profil: profil };
+      cache.put(cle, JSON.stringify(info), 600);
     } catch (err) { return { ok: false, raison: 'connexion' }; }
   }
-  // Choix du propriétaire (25/12/2026) : tous les comptes connectés. Propriété absente = « * » ; pour restreindre, mettre des e-mails / numéros.
-  var regle = PropertiesService.getScriptProperties().getProperty('CLIENTS_ACCES');
-  var liste = String(regle == null ? '*' : regle).split(/[,;\s]+/).filter(String);
-  var tel = (email.match(/^(\d+)@tel\.mykeyai\.app$/) || [])[1] || '';
+  if (info.profil === 'agent') return { ok: true, email: info.email, profil: info.profil };
+  var liste = String(PropertiesService.getScriptProperties().getProperty('CLIENTS_ACCES') || '').split(/[,;\s]+/).filter(String);
+  var tel = (info.email.match(/^(\d+)@tel\.mykeyai\.app$/) || [])[1] || '';
   var autorise = liste.some(function (x) {
     if (x === '*') return true;
-    if (x.indexOf('@') > 0) return x.toLowerCase() === email;
+    if (x.indexOf('@') > 0) return x.toLowerCase() === info.email;
     var d = x.replace(/\D/g, ''); if (d.length === 10) d = '225' + d;
     return !!tel && d === tel;
   });
-  return { ok: autorise, raison: autorise ? '' : 'acces', email: email };
+  return { ok: autorise, raison: autorise ? '' : (info.profil ? 'profil' : 'sans-profil'), email: info.email, profil: info.profil };
 }
 
 // ---------- Lecture du Sheet des clients ----------
@@ -151,10 +163,12 @@ function clPieces_(t) { // nombres de pièces cités : « 2 ou 3 pièces », « 
 function chercherClients_(input, g) {
   var acces = compteAutorise_(input && input.idToken);
   if (!acces.ok) {
-    return { reply: acces.raison === 'connexion'
-      ? "La liste des clients qui cherchent un bien est réservée aux agents partenaires de My Key AI. Connectez-vous à votre compte (menu ☰) puis reposez votre question."
-      : "La liste des clients qui cherchent un bien est réservée aux agents partenaires de My Key AI. Votre compte n'y a pas encore accès : demandez l'accès à l'équipe My Key AI.",
-      listings: [], clients: [], source: 'clients' };
+    var refus = {
+      connexion: "La recherche de clients est une fonction premium réservée aux agents immobiliers. Créez un compte « Agent immobilier » (menu ☰ > Se connecter / Créer un compte), ou connectez-vous, puis reposez votre question.",
+      'sans-profil': "La recherche de clients est réservée aux comptes « Agent immobilier ». Indiquez le type de votre compte dans le menu ☰ (Type de compte), puis reposez votre question.",
+      profil: "La recherche de clients est une fonction premium réservée aux comptes « Agent immobilier ». Votre compte est un compte " + (acces.profil === 'proprietaire' ? '« Propriétaire »' : '« Client »') + " : je peux en revanche vous aider à trouver un bien."
+    };
+    return { reply: refus[acces.raison] || refus.connexion, listings: [], clients: [], source: 'clients', acces: acces.raison };
   }
   var tous;
   try { tous = lireClients_(); } catch (err) {
@@ -276,9 +290,12 @@ function chercherClients_(input, g) {
       + (crit.length ? ' (' + crit.join(', ') + ')' : '') + ". Essayez un lieu voisin ou un budget plus large : de nouvelles demandes sont ajoutées chaque jour.";
   } else {
     var reste = notes.length - choisis.length;
-    reply = (crit.length ? 'Recherche : ' + crit.join(', ') + '. ' : '')
-      + (exacts ? exacts + ' client' + (exacts > 1 ? 's correspondent' : ' correspond') + ' à tous vos critères. ' : "Aucun client ne correspond à tous vos critères ; voici les plus proches. ")
-      + (choisis.length > 1 ? 'Voici les ' + choisis.length + ' plus récents, avec leur contact.' : 'Voici le plus récent, avec son contact.')
+    var avecTel = choisis.filter(function (c) { return c.tel; }).length;
+    reply = (choisis.length > 1 ? 'Voici les ' + choisis.length + ' clients demandés' : 'Voici le client demandé')
+      + (crit.length ? ' (' + crit.join(', ') + ')' : '') + (choisis.length > 1 ? ', du plus récent au plus ancien. ' : '. ')
+      + (avecTel ? (avecTel === choisis.length ? (choisis.length > 1 ? 'Leur numéro est indiqué sur chaque fiche pour les contacter.' : 'Son numéro est indiqué sur la fiche pour le contacter.')
+                                                : avecTel + (avecTel > 1 ? ' ont un numéro enregistré, indiqué sur leur fiche' : ' a un numéro enregistré, indiqué sur sa fiche') + ' ; pour les autres, le contact se fait via Facebook.')
+                 : (choisis.length > 1 ? "Aucun n'a laissé de numéro : le contact se fait via Facebook (voir chaque fiche)." : "Cette personne n'a pas laissé de numéro : le contact se fait via Facebook (voir la fiche)."))
       + (choisis.some(function (c) { return c.correspond !== 'exact'; }) ? ' Pour certains, le budget ou le lieu exact est à confirmer avec la personne.' : '')
       + (reste > 0 ? ' Il en reste ' + reste + ' : demandez « encore » pour les voir.' : '');
   }

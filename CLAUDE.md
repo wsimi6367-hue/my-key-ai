@@ -72,8 +72,11 @@ Langue de l'interface et des réponses : français. Devise : FCFA (XOF).
   (`1s7Ag0wcS65namWpxoZDJkyw3yVMFAlleGvnJ_5mV75o`, premier onglet, en-têtes Date du poste · Nom · Type de bien · Quartier / Ville · Budget · Contact · Lien du poste · Texte du poste ;
   lecture seule, cache 5 min) et trie sans IA : type, pièces, lieu (référentiel `CLIENTS_GEO_` tiré de `js/geo.js` + lieux écrits par les clients ; une commune couvre ses quartiers),
   location / achat, budget (prix du bien de l'agent : budget du client ≥ 90 % du prix), du plus récent au plus ancien ; 10 par défaut, 50 max, « encore » écarte les déjà montrés.
-  ACCÈS RÉSERVÉ (noms et numéros de particuliers) : l'appli envoie le jeton Firebase (`getIdToken()` dans `js/auth.js`, seulement pour ces demandes) ; le script le vérifie
-  (`accounts:lookup` de Firebase) et le compare à la propriété `CLIENTS_ACCES` (e-mails ou numéros des comptes autorisés, « * » = tous les comptes connectés ; propriété absente = « * », choix du propriétaire du 25/12/2026).
+  FONCTION PREMIUM réservée aux comptes « Agent immobilier » (décision du propriétaire, 26/12/2026) : sans compte, ou avec un compte « Client » / « Propriétaire », pas d'accès.
+  Type de compte = champ `profil` (`client` | `proprietaire` | `agent`) de `users/{uid}`, choisi à l'inscription (boutons « Vous êtes ») ; comptes plus anciens : menu ☰ > Type de compte
+  (`setProfil()` dans `js/auth.js`, une seule fois : `firestore.rules` interdit de le changer ensuite — règles à republier dans la console Firebase).
+  L'appli envoie le jeton Firebase (`getIdToken()`, seulement pour ces demandes) ; le script vérifie le compte (`accounts:lookup`) puis lit `profil` dans Firestore (REST, avec le jeton de l'utilisateur).
+  `CLIENTS_ACCES` (facultatif) : comptes autorisés EN PLUS des agents. Réponse « Voici les N clients demandés… », numéro affiché sur chaque fiche quand il est dans le Sheet.
   Réponse `{ reply, listings: [], clients: [{id, date, nom, type, lieu, budget, contact, tel, lien, texte, correspond}], total, source: "clients" }` ;
   fiches en carrousel (`addClientCards` / `clientCard` dans `js/app.js`, styles « Fiches clients » en fin de `css/styles.css`) : boutons WhatsApp / Appeler si numéro, sinon contact Facebook.
   Essai dans l'éditeur : `essaiClients()`.

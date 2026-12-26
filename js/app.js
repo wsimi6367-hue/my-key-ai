@@ -3,7 +3,7 @@ import { GEO } from "./geo.js";
 import { ICONS, TYPE_ICON } from "./icons.js";
 import { PLACES, norm } from "./search.js";
 import { askAssistant, newSessionId } from "./api.js";
-import { authEnabled, watchUser, signUp, signIn, signOutUser, resetPassword, saveConversation, listConversations, getConversation, deleteConversation, deleteAccount, getIdToken } from "./auth.js";
+import { authEnabled, watchUser, signUp, signIn, signOutUser, resetPassword, saveConversation, listConversations, getConversation, deleteConversation, deleteAccount, getIdToken, setProfil, PROFILS } from "./auth.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -737,6 +737,7 @@ function agoText(s) {
   const d = Math.floor((Date.now() - new Date(+m[3], +m[2] - 1, +m[1]).getTime()) / 864e5);
   return d <= 0 ? "aujourd'hui" : d === 1 ? "hier" : d < 31 ? `il y a ${d} jours` : `le ${m[1]}/${m[2]}/${m[3]}`;
 }
+const fmtTel = (d) => (d.startsWith("225") && d.length === 13 ? `+225 ${d.slice(3).replace(/(\d{2})(?=\d)/g, "$1 ")}` : `+${d}`);
 function clientCard(c) {
   const tel = /^\d{11,15}$/.test(c.tel || "") ? c.tel : "";
   const wa = encodeURIComponent(`Bonjour ${c.nom && !/anonyme/i.test(c.nom) ? c.nom.replace(/\s*\(.*\)$/, "") : ""}, j'ai vu votre recherche (${c.type || "bien"}${c.lieu ? `, ${c.lieu}` : ""}). J'ai peut-être ce qu'il vous faut. Je vous contacte via My Key AI.`.replace(/\s+,/g, ","));
@@ -753,6 +754,7 @@ function clientCard(c) {
       <p class="cl-type">${esc(c.type || "Bien recherché")}</p>
       ${c.lieu ? `<p class="cl-line"><b>Lieu</b> ${esc(c.lieu)}</p>` : ""}
       <p class="cl-line"><b>Budget</b> ${esc(c.budget || "non précisé")}</p>
+      ${tel ? `<p class="cl-line cl-tel"><b>Téléphone</b> <a href="tel:+${tel}">${esc(fmtTel(tel))}</a></p>` : ""}
       ${c.texte ? `<p class="cl-text">« ${esc(c.texte)} »</p>` : ""}
     </div>
     <footer class="cl-actions">
@@ -1015,7 +1017,13 @@ function renderAccount() {
   const u = state.user;
   if (u) {
     const ident = u.identifiant || "";
+    // Type de compte : « Agent immobilier » donne accès à la recherche de clients (fonction premium).
+    const profilHtml = PROFILS[u.profil]
+      ? `<p class="profil-line">Type de compte : <b>${esc(PROFILS[u.profil])}</b>${u.profil === "agent" ? " · recherche de clients incluse" : ""}</p>`
+      : `<label class="profil-set">Type de compte (à choisir une seule fois)<select id="profil-select"><option value="">Choisir…</option>${Object.entries(PROFILS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select></label>
+         <button class="link" data-action="set-profil">Enregistrer le type de compte</button>`;
     box.innerHTML = `<div class="who">${esc([u.prenom, u.nom].filter(Boolean).join(" ") || "Mon compte")}<small>${esc(ident)}${u.commune ? " · " + esc(u.commune) : ""}</small></div>
+      ${profilHtml}
       <button class="link" data-action="logout">Se déconnecter</button>
       <button class="link danger-link" data-action="delete-account">Supprimer mon compte</button>`;
   } else {
@@ -1223,6 +1231,13 @@ document.addEventListener("click", (e) => {
     case "theme": toggleTheme(); break;
     case "account": openAccount("login"); break;
     case "logout": signOutUser().then(() => onUser(null)); break;
+    case "set-profil": {
+      const v = $("#profil-select")?.value;
+      if (!v || !state.user) { toast("Choisissez d'abord le type de compte."); break; }
+      setProfil(state.user.uid, v).then(() => { state.user = { ...state.user, profil: v }; renderAccount(); toast(`Type de compte enregistré : ${PROFILS[v]}.`); })
+        .catch((e) => toast(e.userMessage || "Enregistrement impossible. Réessayez."));
+      break;
+    }
     case "delete-account": openDelete(); break;
     case "close-delete": closeAll(); break;
     case "forgot": {

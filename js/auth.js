@@ -69,15 +69,18 @@ async function getProfile(u) {
   return { uid: u.uid, ...p };
 }
 
-export async function signUp({ identifiant, password, prenom, nom, commune }) {
+export const PROFILS = { client: "Client", proprietaire: "Propriétaire", agent: "Agent immobilier" };
+
+export async function signUp({ identifiant, password, prenom, nom, commune, profil }) {
   const id = parseIdentifier(identifiant);
   if (!prenom?.trim() || !nom?.trim()) throw fail("Indiquez votre prénom et votre nom.");
   if (String(password || "").length < 6) throw fail("Mot de passe trop court : 6 caractères minimum.");
+  if (!PROFILS[profil]) throw fail("Indiquez si vous êtes client, propriétaire ou agent immobilier.");
   try {
     const { auth, db, A, F } = await load();
     const cred = await A.createUserWithEmailAndPassword(auth, id.email, password);
     try { await A.updateProfile(cred.user, { displayName: `${prenom.trim()} ${nom.trim()}` }); } catch {}
-    const profile = { prenom: prenom.trim(), nom: nom.trim(), commune: commune || "", identifiant: id.value, type: id.type,
+    const profile = { prenom: prenom.trim(), nom: nom.trim(), commune: commune || "", identifiant: id.value, type: id.type, profil,
       createdAt: F.serverTimestamp(), updatedAt: F.serverTimestamp() };
     await F.setDoc(F.doc(db, "users", cred.user.uid), profile);
     return { uid: cred.user.uid, ...profile };
@@ -173,4 +176,13 @@ export async function deleteAccount(password) {
 export async function getIdToken() {
   if (!authEnabled()) return null;
   try { const { auth } = await load(); return auth.currentUser ? await auth.currentUser.getIdToken() : null; } catch { return null; }
+}
+
+// Type de compte des comptes créés avant le 26/12/2026 (choix unique : les règles Firestore interdisent ensuite de le changer).
+export async function setProfil(uid, profil) {
+  if (!PROFILS[profil]) throw fail("Type de compte invalide.");
+  try {
+    const { db, F } = await load();
+    await F.updateDoc(F.doc(db, "users", uid), { profil, updatedAt: F.serverTimestamp() });
+  } catch (e) { throw wrap(e); }
 }

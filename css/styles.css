@@ -507,3 +507,18 @@ body.viewer-open { overflow: hidden; }
 :root[data-theme="light"] .post.client .cl-btn { background: #fff; border-color: #d9d9d9; }
 :root[data-theme="light"] .post.client .cl-btn.wa { background: #1faa52; border-color: #1faa52; color: #fff; }
 :root[data-theme="light"] .post.client .cl-tag { color: #008a3c; background: rgba(0,138,60,.08); border-color: rgba(0,138,60,.3); }
+
+.post.client .cl-tel a { color: #5bea5b; font-weight: 700; text-decoration: none; letter-spacing: .2px; }
+:root[data-theme="light"] .post.client .cl-tel a { color: #008a3c; }
+/* Type de compte (inscription et menu) */
+.profil-choice { border: 1px solid #2a2a2a; border-radius: 14px; padding: 8px 12px 10px; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.profil-choice legend { padding: 0 6px; font-size: 13px; color: #9a9a9a; }
+.profil-choice label { display: flex; align-items: center; gap: 8px; font-size: 14px; flex-direction: row !important; }
+.profil-choice input { width: auto !important; margin: 0; accent-color: #5bea5b; }
+.profil-choice small { color: #9a9a9a; }
+.profil-line { margin: 4px 0 2px; font-size: 13px; color: #9a9a9a; }
+.profil-line b { color: inherit; }
+.profil-set { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #9a9a9a; margin-top: 6px; }
+.profil-set select { padding: 8px 10px; border-radius: 10px; background: #1d1d1d; color: inherit; border: 1px solid #2a2a2a; font: inherit; }
+:root[data-theme="light"] .profil-choice { border-color: #d9d9d9; }
+:root[data-theme="light"] .profil-set select { background: #fff; border-color: #d9d9d9; }
